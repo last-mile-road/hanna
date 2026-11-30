@@ -104,7 +104,10 @@ PROFILES = [
         "id": "mineru-standard",
         "provider": "modal",
         "model": "mineru-standard",
-        "settings": {"parallel": 2},
+        # The Modal box held 8 concurrent table crops at 100% cell accuracy and
+        # 2.28 jobs/s (2026-11-27); a back page has at most eight table blocks.
+        # Drop to 4 when a second worker runs until a shared cap exists.
+        "settings": {"parallel": 8},
         "prompt_version": "v1",
         "crop_strategy": "block",
         "notes": "Not a model: the table reader on the box (MinerU standard). run.py "

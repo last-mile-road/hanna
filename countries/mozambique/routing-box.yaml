@@ -1,5 +1,6 @@
-# Box routing: the 9B on the Modal box for everything visual, MinerU for the three
-# tables it reads better than any VLM. Same shape as routing.yaml; pass with
+# Box routing: both card sides through the Modal box for the current test run.
+# Every VLM block goes to the 9B; the printed tables go to MinerU. Same shape as
+# routing.yaml; pass with
 #     tools/run_card.py --routing --routing-file routing-box.yaml
 #
 # Evidence:
@@ -12,6 +13,9 @@
 #
 # hand_feet_assessment and skin_patch stay with the 9B: they are visual annotation, and
 # MinerU returns only the printed legend for them (owner's rule, pinned by tests).
+#
+# The back page repeats the nerve and disability tables per visit. They were missing
+# here, so the default sent them to the 9B; they are listed explicitly now.
 strips: box-qwen35-9b-v1
 fallback: box-qwen35-9b-v1
 
@@ -23,5 +27,16 @@ blocks:
   hand_feet_assessment: box-qwen35-9b-v1
   classification: box-qwen35-9b-v1
   treatment_follow: box-qwen35-9b-v1
+  # Front tables
   def_exam: mineru-standard
   nerve_assessment: mineru-standard
+  # Back tables
+  visit1_nerve: mineru-standard
+  visit1_def_exam: mineru-standard
+  visit2_nerve: mineru-standard
+  visit2_def_exam: mineru-standard
+  visit3_nerve: mineru-standard
+  visit3_def_exam: mineru-standard
+  visit4_nerve: mineru-standard
+  visit4_def_exam: mineru-standard
+  prednisolone: mineru-standard

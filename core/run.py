@@ -24,7 +24,7 @@ from .forms import Block, Pair, country_of
 from .inference import OpenRouter
 from .parse import parse_json_response
 from .prompts import build_prompt, prompt_hash
-from .readers import read_block as read_table_block
+from .readers import read_block as read_table_block, warm_box
 from .treatment import derive_treatment_grid
 from .validate import validate_run
 from .schema import block_runs, cards, forms, observations, profiles, runs
@@ -273,6 +273,26 @@ def run_card(
         else:  # created by the API as queued; the worker owns it from here
             conn.execute(update(runs).where(runs.c.id == run_id).values(status="running"))
         conn.commit()
+
+    # A cold box holds the first block for minutes. Warm it once, before any
+    # block is dispatched, so the VLM and MinerU both find it ready.
+    if routing and settings.MODAL_BOX_URL:
+        used_profiles = {
+            routing_map.get("default"),
+            routing_map.get("fallback"),
+            *routing_map.get("blocks", {}).values(),
+        }
+        if any(
+            (profiles_by_id.get(pid) or {}).get("provider") == "modal"
+            for pid in used_profiles
+            if pid
+        ):
+            print(
+                f"[box] waiting up to {settings.BOX_WAIT_S:.0f}s for /ready",
+                flush=True,
+            )
+            ready = warm_box(settings.MODAL_BOX_URL, settings.MODAL_BOX_KEY)
+            print(f"[box] {'ready' if ready else 'not ready after the wait'}", flush=True)
 
     form_name = form_name or Path(card["image_path"]).stem
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import mimetypes
+import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,10 +35,15 @@ class OpenRouter:
         # A self-hosted OpenAI-compatible server (the Modal box) rejects or ignores
         # OpenRouter's extension fields, and needs its own key name.
         self.self_hosted = "openrouter" not in self.base_url
+        timeout = (
+            float(os.environ.get("HANNA_BOX_TIMEOUT_S", settings.BOX_TIMEOUT_S))
+            if self.self_hosted
+            else 120.0
+        )
         self.client = OpenAI(
             api_key=key,
             base_url=self.base_url,
-            timeout=120.0,
+            timeout=timeout,
             max_retries=1,
         )
 

@@ -7,12 +7,14 @@ so a later edit to routing cannot quietly send a diagram to MinerU.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
 import yaml
 
 from core import readers, settings
+from core.forms import load_form_pack
 
 COUNTRY = settings.COUNTRIES_DIR / "mozambique"
 VISUAL_BLOCKS = {"hand_feet_assessment", "skin_patch", "visit1_sensory", "visit2_sensory",
@@ -41,6 +43,66 @@ def test_reader_refuses_visual_blocks(tmp_path: Path):
 
 def test_supported_blocks_match_the_routing():
     assert readers.SUPPORTED_BLOCKS == TABLE_BLOCKS
+
+
+def test_box_routing_covers_both_sides_and_sends_every_table_to_mineru():
+    """The test route runs both pages on the box; a new back table must not fall
+    silently to the VLM, and a new block must not name a missing profile."""
+    routing = yaml.safe_load((COUNTRY / "routing-box.yaml").read_text())
+    assert routing["default"] == "box-qwen35-9b-v1"
+    assert routing["fallback"] == "box-qwen35-9b-v1"
+    mineru_blocks = {b for b, p in routing["blocks"].items() if p == "mineru-standard"}
+    assert mineru_blocks == TABLE_BLOCKS
+    allowed = {"box-qwen35-9b-v1", "mineru-standard"}
+    for form_file in ("form.draft.yaml", "form.back.yaml"):
+        for block in load_form_pack("mozambique", form_file).blocks:
+            assert routing["blocks"].get(block.id, routing["default"]) in allowed, block.id
+            if block.block_type == "annotated_table":
+                assert routing["blocks"].get(block.id) == "mineru-standard", block.id
+
+
+def test_warm_box_returns_when_ready(monkeypatch):
+    seen = []
+
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return json.dumps(self.payload).encode()
+
+    def fake_urlopen(request, timeout=0):
+        seen.append(request.full_url)
+        return Response({"ready": request.full_url.endswith("/ready")})
+
+    monkeypatch.setattr(readers.urllib.request, "urlopen", fake_urlopen)
+    assert readers.warm_box("https://box/llm/v1", "key", timeout=5) is True
+    assert seen[0].endswith("/warm")
+    assert seen[-1].endswith("/ready")
+    assert "llm" not in seen[0]
+
+
+def test_warm_box_gives_up_after_the_timeout(monkeypatch):
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return b'{"ready": false}'
+
+    monkeypatch.setattr(
+        readers.urllib.request, "urlopen", lambda request, timeout=0: Response()
+    )
+    assert readers.warm_box("https://box/parse/mineru", "key", timeout=0) is False
 
 
 def test_treatment_is_routed_to_the_model_not_the_reader():
@@ -123,3 +185,53 @@ def test_nerve_header_accepts_both_portuguese_spellings():
         values = readers._nerve(rows.format(pop=spelling))
         assert len(values) == 12
         assert values["nerve_enlargement_popliteal_external_right"] == "+"
+
+
+def test_demographic_mineru_text_maps_to_the_block_pairs():
+    markdown = (
+        '<table><tr><td>República de MoçambiqueMinistério de Saúde '
+        '<img src="images/page_0_table_image_1_1.jpg"/>Programa Nacional de '
+        'Controlo da Lepra</td><td>Número Individual do doente de Lepra (NIL):'
+        'KDR-55-7210</td></tr><tr><td colspan="2">Nome completoSamuel Alberto '
+        'JoãoAno de nascimento/Idade: 1972 Celular: 825432660: M √F □Distrito:'
+        'Balama Localidade: ImpiriPessoa de Referência: Chefe da AlderaUnidade '
+        'Sanitária/Aldeia: Impiri</td></tr></table>'
+    )
+    values = readers.parse_demographic_markdown(markdown)
+    assert values["unique_nr"] == "KDR-55-7210"
+    assert values["patient_name"] == "Samuel Alberto João"
+    assert values["birth_year"] == "1972"
+    assert values["cellphone_nr"] == "825432660"
+    assert values["district"] == "Balama"
+    assert values["locality"] == "Impiri"
+    assert values["patient_reference"] == "Chefe da Aldera"
+    assert values["village_name"] == "Impiri"
+
+
+def test_read_block_uses_the_shared_markdown_transport(monkeypatch, tmp_path):
+    """The benchmark and the pipeline must send the same request shape."""
+    image = tmp_path / "crop.jpg"
+    image.write_bytes(b"not a real image: the transport is mocked")
+    markdown = (
+        "<table><tr><td></td><td colspan=\"2\">Nervocubital</td>"
+        "<td colspan=\"2\">Radialcutâneo</td><td colspan=\"2\">Poplíteoexterno</td></tr>"
+        "<tr><td></td><td>D</td><td>E</td><td>D</td><td>E</td><td>D</td><td>E</td></tr>"
+        "<tr><td>Grosso</td><td>-</td><td>+</td><td>-</td><td>-</td><td>+</td><td>-</td></tr>"
+        "<tr><td>Dor</td><td>-</td><td>+</td><td>-</td><td>-</td><td>-</td><td>-</td></tr></table>"
+    )
+    seen = {}
+
+    def fake_post(url, path, key):
+        seen["url"] = url
+        return {"markdown": markdown}
+
+    monkeypatch.setattr(readers.settings, "MINERU_URL", "https://box/parse/mineru")
+    monkeypatch.setattr(readers.settings, "MINERU_KEY", "key")
+    monkeypatch.setattr(readers.settings, "MINERU_LOCAL_BASE", "")
+    monkeypatch.setattr(readers, "_post_file", fake_post)
+
+    reading = readers.read_block(image, "nerve_assessment")
+
+    assert "tier=standard" in seen["url"]
+    assert reading.text != "{}"
+    assert "nerve_enlargement_cubital_left" in reading.text

@@ -77,6 +77,12 @@ OSM_DATABASE_URL = os.environ.get(
 # remains the fallback provider.
 MODAL_BOX_URL = os.environ.get("HANNA_BOX_URL", "")
 MODAL_BOX_KEY = os.environ.get("HANNA_BOX_KEY", "")
+# A cold box took 446 s on 2026-11-27 and 369 s on 2026-11-30. Wait this long
+# for /ready before a run starts; the default keeps the old one-minute cap.
+BOX_WAIT_S = float(os.environ.get("HANNA_BOX_WAIT_S", "60"))
+# The HTTP client for the box itself. A cold start can hold the first request
+# longer than OpenRouter's 120 s; the warm step normally avoids that.
+BOX_TIMEOUT_S = float(os.environ.get("HANNA_BOX_TIMEOUT_S", "900"))
 
 # Which routing file a run uses. The box deployment points this at the box
 # routing; OpenRouter stays the default so a plain checkout behaves as before.

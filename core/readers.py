@@ -522,12 +522,16 @@ for _n in (1, 2, 3, 4):
 
 # --- transport ----------------------------------------------------------------------
 
-def _box_wait(base: str, key: str, timeout: float = 60.0) -> None:
-    """Wait briefly for the box when it answers 503 (scale-to-zero cold start).
+def warm_box(base: str, key: str = "", timeout: float | None = None) -> bool:
+    """Ask the box to boot and wait until /ready reports ready.
 
-    A full boot takes ~5–6 minutes. Blocking a card that long is worse than
-    reading the table with the VLM for that card: wait a minute, and if the box
-    is still not up, let the caller raise so the block falls back.
+    `base` may be the LLM URL (`.../llm/v1`), the MinerU URL (`.../parse/mineru`)
+    or the bare host; only the scheme and host are used. Returns True when ready,
+    False on timeout. It never raises: the actual block call owns the error.
+
+    The wait is bounded by `HANNA_BOX_WAIT_S` (60 s by default, raised for a test
+    sitting). A cold box took 369–446 s in November 2026, so one minute is only
+    enough once the box is already warm.
     """
     import urllib.parse
 
@@ -536,22 +540,29 @@ def _box_wait(base: str, key: str, timeout: float = 60.0) -> None:
     headers = {"X-HANNA-Key": key} if key else {}
     ready_url = f"{root}/ready"
     warm_url = f"{root}/warm"
+    limit = settings.BOX_WAIT_S if timeout is None else timeout
     started = time.monotonic()
     try:
         urllib.request.urlopen(urllib.request.Request(warm_url, headers=headers), timeout=60)
     except (urllib.error.URLError, OSError, ValueError):
         pass  # /warm may itself report not-ready; /ready is the authority
-    while time.monotonic() - started < timeout:
+    while time.monotonic() - started < limit:
         try:
             with urllib.request.urlopen(
                 urllib.request.Request(ready_url, headers=headers), timeout=20
             ) as response:
                 payload = json.load(response)
             if payload.get("ready"):
-                return
+                return True
         except (urllib.error.URLError, OSError, ValueError, json.JSONDecodeError):
             pass
         time.sleep(10)
+    return False
+
+
+def _box_wait(base: str, key: str, timeout: float | None = None) -> None:
+    """Wait for the box when it answers 503 (scale-to-zero cold start)."""
+    warm_box(base, key, timeout)
 
 
 def _post_file(url: str, path: Path, key: str) -> dict:
@@ -639,21 +650,94 @@ def _table_is_blank(block_id: str, markdown: str) -> bool:
     return True
 
 
-def read_block(image_path: Path, block_id: str) -> Reading:
-    """One crop in, `{"pair_id": "value"}` out, in the shape the pipeline records."""
-    if block_id not in SUPPORTED_BLOCKS:
-        raise ValueError(f"no table reader for block {block_id!r}")
+def _demographic_plain(markdown: str) -> str:
+    """The demographic crop as one line of label/value text.
+
+    MinerU returns the block as a two-row HTML table whose cells merge the
+    printed labels and the handwriting. Stripping the tags and collapsing the
+    whitespace is enough to recover the label/value adjacency.
+    """
+    text = re.sub(r"<[^>]+>", " ", markdown or "")
+    text = html.unescape(text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _between(text: str, start: str, stops: list[str]) -> str | None:
+    match = re.search(start, text, re.I)
+    if not match:
+        return None
+    rest = text[match.end():]
+    end = len(rest)
+    for stop in stops:
+        found = re.search(stop, rest, re.I)
+        if found:
+            end = min(end, found.start())
+    value = rest[:end].strip(" :;,.-\t")
+    return value or None
+
+
+def parse_demographic_markdown(markdown: str) -> dict[str, str]:
+    """Map MinerU's demographic text to the block's pair ids.
+
+    The labels are the printed Portuguese ones. This parser is deliberately
+    separate from `READERS`: the demographic block is a value-pair block, not a
+    table, and routing it to MinerU is a decision the benchmark has to earn.
+    """
+    text = _demographic_plain(markdown)
+    out: dict[str, str | None] = {
+        "unique_nr": _between(text, r"N[uú]mero Individual do doente de Lepra\s*\(NIL\)\s*:?",
+                              [r"Nome completo"]),
+        "patient_name": _between(text, r"Nome completo\s*:?",
+                                 [r"Ano de nascimento"]),
+        "birth_year": _between(text, r"Ano de nascimento(?:/Idade)?\s*:?",
+                               [r"Celular", r"Sexo", r"Distrito"]),
+        "cellphone_nr": _between(text, r"Celular\s*:?",
+                                 [r"Sexo", r"Distrito"]),
+        "district": _between(text, r"Distrito\s*:?",
+                             [r"Localidade"]),
+        "locality": _between(text, r"Localidade\s*:?",
+                             [r"Pessoa de Refer"]),
+        "patient_reference": _between(text, r"Pessoa de Refer[êe]ncia\s*:?",
+                                      [r"Unidade Sanit"]),
+        "village_name": _between(text, r"Unidade Sanit[áa]ria/Aldeia\s*:?", []),
+    }
+    # Phone and year are digits; a trailing sex tick or a label must not become
+    # part of the value. The normaliser would strip most of it, but the
+    # benchmark should score the reader, not the cleaner.
+    if out["cellphone_nr"]:
+        digits = re.sub(r"\D", "", out["cellphone_nr"])
+        out["cellphone_nr"] = digits or None
+    if out["birth_year"]:
+        found = re.search(r"\d{4}|\d{1,3}", out["birth_year"])
+        out["birth_year"] = found.group(0) if found else None
+    return {key: value for key, value in out.items() if value}
+
+
+def parse_markdown(image_path: Path, tier: str) -> tuple[dict, int]:
+    """Send one image to the configured MinerU and return its raw markdown.
+
+    The transport is public so the benchmark can vary tier, crop and concurrency
+    without going through `read_block`'s block-specific parser. `read_block` uses
+    the same path.
+    """
     url = settings.MINERU_URL
     if not url and not settings.MINERU_LOCAL_BASE:
         raise RuntimeError("MINERU_URL or MINERU_LOCAL_BASE is not set")
     started = time.monotonic()
-    tier = READER_TIERS[block_id]
     if settings.MINERU_LOCAL_BASE:
         payload = _post_local(settings.MINERU_LOCAL_BASE, image_path, tier)
     else:
         separator = "&" if "?" in url else "?"
         payload = _post_file(f"{url}{separator}tier={tier}", image_path, settings.MINERU_KEY)
-    latency_ms = int((time.monotonic() - started) * 1000)
+    return payload, int((time.monotonic() - started) * 1000)
+
+
+def read_block(image_path: Path, block_id: str) -> Reading:
+    """One crop in, `{"pair_id": "value"}` out, in the shape the pipeline records."""
+    if block_id not in SUPPORTED_BLOCKS:
+        raise ValueError(f"no table reader for block {block_id!r}")
+    tier = READER_TIERS[block_id]
+    payload, latency_ms = parse_markdown(image_path, tier)
     markdown = payload.get("markdown") or ""
     values = READERS[block_id](markdown)
     if not values:

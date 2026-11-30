@@ -14,8 +14,11 @@ What changed from v2 (2026-10-31, which never answered):
      A 40 GB card is deliberately absent: landing there silently would halve the KV
      cache and read as a model regression rather than a capacity event.
   5. max_inputs=8 on the web server, so one card's table read does not block another
-     card's VLM call. The two reader clients are not reentrant and sit behind one
-     asyncio lock; the 9B is left to vLLM's continuous batching.
+     card's VLM call. The Paddle client is global and not reentrant, so it sits
+     behind one asyncio lock; MinerU constructs its client per request and is left
+     concurrent. `mineru-api --concurrency` is 4, not its default 1, so the API
+     itself does not serialise the crops. The 9B is left to vLLM's continuous
+     batching.
 
 Layout (48 GB, fp16):
 
@@ -80,6 +83,10 @@ LLM_SERVED = "hanna-9b"
 PADDLE_MODEL = "PaddlePaddle/PaddleOCR-VL-1.6"
 MINERU_TIER = "advanced"      # server ceiling: standard cannot serve advanced requests
 MINERU_READER_TIER = "standard"  # what /parse/mineru asks for unless told otherwise
+# mineru-api defaults to one parse job at a time, which serialises every table
+# crop even when the proxy and the pipeline ask for more. Four is the starting
+# point for the concurrency benchmark; raise only if p95 stays flat.
+MINERU_CONCURRENCY = int(os.environ.get("HANNA_MINERU_CONCURRENCY", "4"))
 # The MinerU VLM weights are on the volume already, in HF layout.
 MINERU_VLM_PATH = "/models/mineru/models/MinerU2.5-Pro-2605-1.2B"
 MINERU_VLM_SERVED = "mineru-vlm"
@@ -275,7 +282,7 @@ def box():
             "--preload-models",
             "--vlm-server-url", f"http://127.0.0.1:{PORTS['mineru_vlm']}/v1",
             "--vlm-model", MINERU_VLM_SERVED,
-            "--concurrency", "1",
+            "--concurrency", str(MINERU_CONCURRENCY),
             "--retention-seconds", "0",
             "--upload-dir", "/tmp/mineru/uploads",
         ], env=env)
@@ -540,5 +547,7 @@ async def parse_mineru_route(request: Request, file: UploadFile = File(...),
     if not _probe("mineru"):
         raise HTTPException(503, "MinerU ainda a carregar")
     data = await file.read()
-    async with _lock():
-        return await asyncio.to_thread(_run_mineru, data, tier)
+    # MinerUApiParser is created inside _run_mineru for each call, so concurrent
+    # crops can be parsed in parallel. The lock above stays for Paddle, whose
+    # pipeline object is global and not reentrant.
+    return await asyncio.to_thread(_run_mineru, data, tier)
