@@ -101,6 +101,11 @@ Write to **ariedk@lastmileroad.org**.
 - [`countries/_template/README.md`](countries/_template/README.md) — adding a country.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — data rule, DCO sign-off, pack checklist.
 
+## Acknowledgements
+
+[<img src="docs/assets/zulip-icon-circle.svg" width="28" alt="Zulip">](https://zulip.com/)
+**Zulip** provides sponsored team chat for our programme discussions.
+
 ## Licence
 
 Code is Apache-2.0. Documents and the concept index are CC BY-SA 4.0. A country
