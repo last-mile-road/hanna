@@ -884,7 +884,8 @@ def _sse(kind: str, payload: dict) -> str:
     return f"event: {kind}\ndata: {json.dumps(payload, default=str)}\n\n"
 
 
-def _stream(run_id: str, timeout_seconds: int = 900):
+def _stream(run_id: str, timeout_seconds: float | None = None):
+    timeout_seconds = settings.SSE_TIMEOUT_S if timeout_seconds is None else timeout_seconds
     # Open the stream immediately and forbid intermediaries from buffering it.
     yield ": open\n\n"
     seen: set[str] = set()
