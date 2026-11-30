@@ -213,18 +213,30 @@ def _def_exam(markdown: str) -> dict[str, str]:
         return {}
     out: dict[str, str] = {}
     seen_grades = False
+    grade_columns: tuple[int, int] | None = None
     for row in grid:
         labels = [_fold(cell) for cell in row]
         joined = " ".join(labels)
         if "graus de deformidade" in joined:
             seen_grades = True
+            # The grade header carries the D and E column positions. Read the
+            # three site rows at those positions; the back card also puts the
+            # max-grade box in the row, and first/last would take that box.
+            d_columns = [i for i, label in enumerate(labels) if label == "d"]
+            e_columns = [i for i, label in enumerate(labels) if label == "e"]
+            if d_columns and e_columns:
+                grade_columns = (d_columns[0], e_columns[-1])
             continue
         # Grade rows come after the deformation heading and are labelled by site only.
         if seen_grades:
             for keys, pair_ids in DEF_EXAM_GRADES:
                 if any(label == key for label in labels for key in keys):
-                    sides = _sides([c for c in row if _fold(c) not in keys])
-                    if sides:
+                    if grade_columns and max(grade_columns) < len(row):
+                        sides = (row[grade_columns[0]].strip(),
+                                 row[grade_columns[1]].strip())
+                    else:
+                        sides = _sides([c for c in row if _fold(c) not in keys])
+                    if sides and any(sides):
                         out[pair_ids[0]], out[pair_ids[1]] = sides[0], sides[1]
                     break
             if "grau maximo" in joined or "grau total" in joined:
