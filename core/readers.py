@@ -136,10 +136,12 @@ NERVE_NAMES = [
 
 
 def _sides(row: list[str]) -> tuple[str, str] | None:
-    """First and last non-empty value cell: the D and E value columns.
+    """The first two non-empty value cells: the D and E value columns.
 
     The D/E column headings are repeated in some MinerU tables; they are labels,
-    not values, and must not become a grade or a muscle result.
+    not values, and must not become a grade or a muscle result. The back card
+    merges a third box (the "Grau máximo" grade) into the row, so first/last
+    would store that box as the E side; the D and E values are the first two.
     """
     values = [
         cell for cell in row
@@ -149,7 +151,7 @@ def _sides(row: list[str]) -> tuple[str, str] | None:
     ]
     if len(values) < 2:
         return None
-    return values[0], values[-1]
+    return values[0], values[1]
 
 
 # Handwriting glyphs that stand in for digits on these cards: ○ for 0, / or I for 1,

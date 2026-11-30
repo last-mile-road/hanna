@@ -49,6 +49,26 @@ def test_a_row_that_lost_a_cell_is_refused_not_guessed():
     assert readers._nerve(SHORT_LATEX) == {}
 
 
+def test_a_third_grade_box_does_not_become_the_e_side():
+    """The back card puts the max grade beside the three site rows. First/last
+    would read that box as every E value; the D and E values are the first two."""
+    html = (
+        "<table>"
+        "<tr><td>D</td><td>Graus de deformidade</td><td>E</td></tr>"
+        "<tr><td>0</td><td>Olhos</td><td>0</td><td>2</td></tr>"
+        "<tr><td>0</td><td>Mãos</td><td>0</td><td>2</td></tr>"
+        "<tr><td>2</td><td>Pés</td><td>2</td><td>2</td></tr>"
+        "</table>"
+    )
+    values = readers._def_exam(html)
+    assert values["ehf_right_eye"] == "0"
+    assert values["ehf_left_eye"] == "0"
+    assert values["ehf_right_hand"] == "0"
+    assert values["ehf_left_hand"] == "0"
+    assert values["ehf_right_foot"] == "2"
+    assert values["ehf_left_foot"] == "2"
+
+
 def test_muscle_letters_become_the_form_vocabulary():
     html = (
         "<table><tr><td>D</td><td colspan='2'>Testagem dos músculos</td><td>E</td></tr>"
