@@ -88,6 +88,29 @@ def test_warm_box_returns_when_ready(monkeypatch):
     assert "llm" not in seen[0]
 
 
+def test_warm_box_can_wait_for_one_engine(monkeypatch):
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return json.dumps(
+                {"ready": False,
+                 "engines": {"mineru": {"ready": True}, "llm": {"ready": False}}}
+            ).encode()
+
+    monkeypatch.setattr(
+        readers.urllib.request, "urlopen", lambda request, timeout=0: Response()
+    )
+    assert readers.warm_box("https://box/parse/mineru", "key", timeout=5,
+                            engine="mineru") is True
+    assert readers.warm_box("https://box/llm/v1", "key", timeout=0,
+                            engine="llm") is False
+
+
 def test_warm_box_gives_up_after_the_timeout(monkeypatch):
     class Response:
         def __enter__(self):

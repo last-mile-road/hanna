@@ -274,26 +274,6 @@ def run_card(
             conn.execute(update(runs).where(runs.c.id == run_id).values(status="running"))
         conn.commit()
 
-    # A cold box holds the first block for minutes. Warm it once, before any
-    # block is dispatched, so the VLM and MinerU both find it ready.
-    if routing and settings.MODAL_BOX_URL:
-        used_profiles = {
-            routing_map.get("default"),
-            routing_map.get("fallback"),
-            *routing_map.get("blocks", {}).values(),
-        }
-        if any(
-            (profiles_by_id.get(pid) or {}).get("provider") == "modal"
-            for pid in used_profiles
-            if pid
-        ):
-            print(
-                f"[box] waiting up to {settings.BOX_WAIT_S:.0f}s for /ready",
-                flush=True,
-            )
-            ready = warm_box(settings.MODAL_BOX_URL, settings.MODAL_BOX_KEY)
-            print(f"[box] {'ready' if ready else 'not ready after the wait'}", flush=True)
-
     form_name = form_name or Path(card["image_path"]).stem
 
     # A retried job must not collide with the blocks the failed attempt left
@@ -692,6 +672,38 @@ def run_card(
                 )
             return reading
 
+        def warm_for(group_profile, is_reader):
+            """Warm only the engine this group needs.
+
+            The reader group waits for MinerU (ready ~130 s) and starts while the
+            9B is still loading; the VLM group waits for the 9B. Groups run
+            concurrently, so the table blocks no longer wait for the VLM engine.
+            """
+            if is_reader:
+                if settings.MINERU_LOCAL_BASE or not settings.MINERU_URL:
+                    return
+                print(
+                    f"[box] waiting for mineru (up to {settings.BOX_WAIT_S:.0f}s)",
+                    flush=True,
+                )
+                ready = warm_box(
+                    settings.MINERU_URL, settings.MINERU_KEY, engine="mineru"
+                )
+                print(f"[box] mineru {'ready' if ready else 'not ready'}", flush=True)
+                return
+            if str((group_profile or {}).get("provider") or "") != "modal":
+                return
+            if not settings.MODAL_BOX_URL:
+                return
+            print(
+                f"[box] waiting for llm (up to {settings.BOX_WAIT_S:.0f}s)",
+                flush=True,
+            )
+            ready = warm_box(
+                settings.MODAL_BOX_URL, settings.MODAL_BOX_KEY, engine="llm"
+            )
+            print(f"[box] llm {'ready' if ready else 'not ready'}", flush=True)
+
         def process_group(items):
             """One profile group: its blocks in parallel, then persist each.
 
@@ -701,6 +713,7 @@ def run_card(
             """
             group_profile = items[0]["profile"]
             is_reader = group_profile["id"] == MINERU_PROFILE
+            warm_for(group_profile, is_reader)
             workers = max(
                 1,
                 min(

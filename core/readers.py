@@ -536,12 +536,16 @@ for _n in (1, 2, 3, 4):
 
 # --- transport ----------------------------------------------------------------------
 
-def warm_box(base: str, key: str = "", timeout: float | None = None) -> bool:
-    """Ask the box to boot and wait until /ready reports ready.
+def warm_box(
+    base: str, key: str = "", timeout: float | None = None, engine: str | None = None
+) -> bool:
+    """Ask the box to boot and wait until `/ready` reports the engine ready.
 
     `base` may be the LLM URL (`.../llm/v1`), the MinerU URL (`.../parse/mineru`)
-    or the bare host; only the scheme and host are used. Returns True when ready,
-    False on timeout. It never raises: the actual block call owns the error.
+    or the bare host; only the scheme and host are used. `engine` selects one
+    engine (`mineru`, `llm`, ...) from the per-engine `/ready` payload; without it
+    the whole box must be ready. Returns True when ready, False on timeout. It
+    never raises: the actual block call owns the error.
 
     The wait is bounded by `HANNA_BOX_WAIT_S` (60 s by default, raised for a test
     sitting). A cold box took 369–446 s in November 2026, so one minute is only
@@ -566,7 +570,12 @@ def warm_box(base: str, key: str = "", timeout: float | None = None) -> bool:
                 urllib.request.Request(ready_url, headers=headers), timeout=20
             ) as response:
                 payload = json.load(response)
-            if payload.get("ready"):
+            if engine:
+                state = (payload.get("engines") or {}).get(engine) or {}
+                ready = bool(state.get("ready")) if state else bool(payload.get("ready"))
+            else:
+                ready = bool(payload.get("ready"))
+            if ready:
                 return True
         except (urllib.error.URLError, OSError, ValueError, json.JSONDecodeError):
             pass
@@ -575,8 +584,8 @@ def warm_box(base: str, key: str = "", timeout: float | None = None) -> bool:
 
 
 def _box_wait(base: str, key: str, timeout: float | None = None) -> None:
-    """Wait for the box when it answers 503 (scale-to-zero cold start)."""
-    warm_box(base, key, timeout)
+    """Wait for the table reader when it answers 503 (scale-to-zero cold start)."""
+    warm_box(base, key, timeout, engine="mineru")
 
 
 def _post_file(url: str, path: Path, key: str) -> dict:
