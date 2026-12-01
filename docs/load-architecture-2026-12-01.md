@@ -9,21 +9,26 @@ blocks, not MinerU. Do not add L4/T4/CPU readers yet.
 - `hanna-worker --workers 2`: two threads share the Postgres queue
   (`FOR UPDATE SKIP LOCKED`), so the front and back jobs of one capture run in
   parallel.
-- Global caps in `core/run.py`: `HANNA_MINERU_SLOTS=8` and
-  `HANNA_LLM_SLOTS=8` across every run in the process. The per-run
-  `parallel: 8` no longer multiplies across four cards.
+- `core/dispatch.py`: one queue per engine, shared by every run in the worker
+  process. `HANNA_MINERU_SLOTS=8` and `HANNA_LLM_SLOTS=8` are the global caps;
+  the per-run `parallel: 8` no longer multiplies across four cards.
+- The run submits every block call to the queue for its engine and waits for
+  its own futures; `block_runs` remains the durable ledger.
 - Per-group warm: the reader group waits for `mineru`; the VLM group waits for
   `llm`. On one L40S the table work starts at ~130 s while the 9B is still
   loading.
 - The box remains one L40S with MinerU and the 9B; `max_inputs=8`.
 
 **Why this first.** It removes the single-worker head-of-line block and the
-per-run concurrency multiplication without a schema rewrite. It is measurable
-with the existing runs and SSE.
+per-run concurrency multiplication without a schema rewrite. Front, back and
+several cards now share the two engine queues. Tested: `def_exam` on form19
+through the CPU reader, 14/14, via the dispatcher.
 
-## Phase 2 — task-level dispatcher
+## Phase 2b — durable task table and fairness
 
-The run stops being the unit of scheduling. A `block_tasks` row per block:
+The run is still the unit that waits for its block futures. The next increment
+makes the block a durable row so a dispatcher crash, a per-country fair queue
+and a per-task retry are all possible. A `block_tasks` row per block:
 
 ```
 id, run_id, block_id, engine (mineru|vlm), profile_id,
