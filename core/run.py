@@ -5,10 +5,12 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import os
 import re
 import time
 from datetime import date
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from threading import BoundedSemaphore
 
 import cv2
 import numpy as np
@@ -44,6 +46,11 @@ INK_MIN = 0.008  # share of dark ink pixels not present in the blank template
 
 # A profile id that is not a model: those blocks are read by MinerU on the box.
 MINERU_PROFILE = "mineru-standard"
+
+# One L40S serves every run in this process. These caps are global across runs,
+# not per run: four cards must not each open their own eight table requests.
+MINERU_SLOTS = BoundedSemaphore(max(1, int(os.environ.get("HANNA_MINERU_SLOTS", "8"))))
+LLM_SLOTS = BoundedSemaphore(max(1, int(os.environ.get("HANNA_LLM_SLOTS", "8"))))
 
 
 def _complete_with_fallback(client_for, prompt, image_paths, profile, fallback):
@@ -725,20 +732,29 @@ def run_card(
                 if is_reader:
                     for item in items:
                         item["reader"] = True
+
+                    def run_reader(item):
+                        # Global across every run in this process, not per run.
+                        with MINERU_SLOTS:
+                            return read_table_checked(item)
+
                     futures = {
-                        pool.submit(read_table_checked, item): item
+                        pool.submit(run_reader, item): item
                         for item in items
                     }
                 else:
+                    def run_vlm(item):
+                        with LLM_SLOTS:
+                            return _complete_with_fallback(
+                                client_for,
+                                item["prompt"],
+                                item["image_paths"],
+                                group_profile,
+                                fallback_profile,
+                            )
+
                     futures = {
-                        pool.submit(
-                            _complete_with_fallback,
-                            client_for,
-                            item["prompt"],
-                            item["image_paths"],
-                            group_profile,
-                            fallback_profile,
-                        ): item
+                        pool.submit(run_vlm, item): item
                         for item in items
                     }
                 for future in as_completed(futures):
