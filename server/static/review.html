@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light">
 <title>HANNA — rever valores</title>
 <link rel="stylesheet" href="/static/bench.css?v=14">
-<link rel="stylesheet" href="/static/review.css?v=20">
+<link rel="stylesheet" href="/static/review.css?v=21">
 </head>
 <body class="review">
 <header>
@@ -23,6 +23,14 @@
     <div id="next-step-actions" class="next-step-actions"></div>
   </div>
   <div id="loading" class="hint">A carregar…</div>
+  <div id="review-summary" class="review-summary hidden">
+    <div class="summary-row">
+      <strong id="summary-count">0 de 0</strong>
+      <span id="summary-remaining"></span>
+    </div>
+    <div class="summary-bar"><i id="summary-fill"></i></div>
+  </div>
+  <p id="empty-review" class="hint hidden"></p>
   <div id="topline" class="hidden">
     <span id="verdict-badge" class="badge"></span>
     <button id="next-issue" class="link-button">Ir para o primeiro problema</button>
@@ -35,9 +43,9 @@
 
 <footer class="review-footer">
   <span id="progress">0 revistos</span>
-  <button id="finish">Terminar</button>
+  <button id="finish" disabled>Terminar</button>
 </footer>
 
-<script src="/static/review.js?v=30"></script>
+<script src="/static/review.js?v=31"></script>
 </body>
 </html>

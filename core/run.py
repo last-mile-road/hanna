@@ -27,7 +27,7 @@ from .parse import parse_json_response
 from .prompts import build_prompt, prompt_hash
 from .readers import read_block as read_table_block, warm_box
 from .treatment import derive_treatment_grid
-from .validate import validate_run
+from .validate import load_contract, severity_for, validate_run
 from .schema import block_runs, cards, forms, observations, profiles, runs
 
 
@@ -1015,16 +1015,23 @@ def run_card(
             as_of=date.today(),
         )
         if table_warnings:
+            contract = load_contract(country_of(form["definition"]))
             for warning in table_warnings:
+                block_id = warning.get("block_id")
+                block = next((b for b in blocks if b.id == block_id), None)
                 validation["issues"].append(
                     {
                         "pair_id": warning.get("pair_id"),
-                        "block_id": warning.get("block_id"),
+                        "block_id": block_id,
                         "kind": warning.get("kind") or "table_inconsistent",
-                        "severity": warning.get("severity") or "blocking",
+                        "severity": severity_for(
+                            contract,
+                            block_id,
+                            warning.get("severity") or "blocking",
+                        ),
                         "audience": ["clinician"],
                         "advice": warning["message"],
-                        "bbox": None,
+                        "bbox": block.bbox if block else None,
                     }
                 )
             validation["blocking"] = sum(

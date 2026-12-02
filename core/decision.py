@@ -19,7 +19,7 @@ import yaml
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-from . import settings
+from . import settings, uischema
 from .caseid import format_number, is_valid
 from .cases import resolve_case
 
@@ -96,17 +96,53 @@ def _readings(conn: Connection, case_id: uuid.UUID) -> dict[str, str]:
     return readings
 
 
-def _blocking_issues(page: dict[str, Any]) -> list[dict[str, Any]]:
+def _label_maps(conn: Connection, pages: list[dict[str, Any]]) -> tuple[dict, dict]:
+    """Labels and block titles for the blocking messages on these pages."""
+    labels: dict[str, str] = {}
+    titles: dict[str, str] = {}
+    for page in pages:
+        run_id = page.get("run_id")
+        if not run_id:
+            continue
+        row = conn.execute(
+            text(
+                "SELECT f.definition FROM runs r "
+                "  JOIN forms f ON f.id = r.form_id "
+                " WHERE r.id = :run_id"
+            ),
+            {"run_id": run_id},
+        ).mappings().first()
+        if row is None:
+            continue
+        layout = uischema.layout(row["definition"] or {})
+        labels.update(layout.get("labels") or {})
+        titles.update(layout.get("block_titles") or {})
+    return labels, titles
+
+
+def _blocking_issues(
+    page: dict[str, Any], labels: dict, titles: dict
+) -> list[dict[str, Any]]:
     issues = []
     for issue in (page.get("validation") or {}).get("issues", []):
         if issue.get("severity") not in {"blocking", "error"}:
             continue
+        pair_id = issue.get("pair_id")
+        block_id = issue.get("block_id")
+        label = (
+            labels.get(pair_id)
+            or titles.get(block_id)
+            or (pair_id or block_id or "").replace("_", " ")
+        )
         issues.append(
             {
                 "page": page.get("variant") or f"page{page['page_no']}",
                 "kind": issue.get("kind"),
-                "pair_id": issue.get("pair_id"),
-                "block_id": issue.get("block_id"),
+                "pair_id": pair_id,
+                "block_id": block_id,
+                "run_id": str(page.get("run_id")) if page.get("run_id") else None,
+                "bbox": issue.get("bbox"),
+                "label": label,
                 "message": issue.get("advice") or issue.get("kind"),
             }
         )
@@ -141,7 +177,10 @@ def decide_case(
 
     pages = _page_rows(conn, case_id)
     readings = _readings(conn, case_id)
-    page_issues = [issue for page in pages for issue in _blocking_issues(page)]
+    labels, block_titles = _label_maps(conn, pages)
+    page_issues = [
+        issue for page in pages for issue in _blocking_issues(page, labels, block_titles)
+    ]
     terminal = bool(pages) and all(
         page.get("status") in TERMINAL for page in pages
     )
@@ -240,9 +279,16 @@ def decide_case(
         if row:
             match_case = str(row["id"])
 
+    blocking_cfg = rules.get("blocking") or {}
+    back_page = next(
+        (page for page in pages if (page.get("variant") or "") == "back"), None
+    )
+    back_run_id = (
+        str(back_page.get("run_id")) if back_page and back_page.get("run_id") else None
+    )
     blocking: list[dict[str, Any]] = []
     if review_ready:
-        ignore = (rules.get("blocking") or {}).get("closed_case_ignore_blocks") or []
+        ignore = blocking_cfg.get("closed_case_ignore_blocks") or []
         old_or_closed = state == "closed" or identity_status == "existing_hanna"
         for issue in page_issues:
             if old_or_closed and any(
@@ -251,7 +297,7 @@ def decide_case(
             ):
                 continue
             blocking.append(issue)
-        if state == "outcome_overdue":
+        if state == "outcome_overdue" and blocking_cfg.get("outcome_overdue", True):
             ended = f" em {elapsed_at.isoformat()}" if elapsed_at else ""
             blocking.append(
                 {
@@ -259,6 +305,9 @@ def decide_case(
                     "kind": "outcome_overdue",
                     "pair_id": "outcome_decision",
                     "block_id": "outcome_choice",
+                    "run_id": back_run_id,
+                    "bbox": None,
+                    "label": labels.get("outcome_decision") or "Resultado do tratamento",
                     "message": (
                         "Resultado do tratamento em falta: o regime "
                         f"{'PB' if classification.startswith('PB') else 'MB'} terminou"
@@ -273,6 +322,9 @@ def decide_case(
                     "kind": "outcome_date_missing",
                     "pair_id": "outcome_date",
                     "block_id": "outcome_date",
+                    "run_id": back_run_id,
+                    "bbox": None,
+                    "label": labels.get("outcome_date") or "Data do resultado",
                     "message": "O resultado está marcado mas a data do resultado está em falta no verso.",
                 }
             )

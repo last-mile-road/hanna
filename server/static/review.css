@@ -4,6 +4,18 @@ header { position: sticky; top: 0; z-index: 5; }
 .dev-toggle { margin-left: auto; display: flex; align-items: center; gap: .4rem; font-size: .8rem; color: var(--muted); }
 .dev-toggle input { width: 1.1rem; height: 1.1rem; }
 #topline { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; margin: .2rem 0 .6rem; }
+.review-summary {
+  position: sticky; top: 3.1rem; z-index: 4;
+  background: var(--bg); padding: .45rem 0 .5rem; border-bottom: 1px solid var(--line);
+  margin-bottom: .4rem;
+}
+.summary-row { display: flex; align-items: baseline; justify-content: space-between; gap: .7rem; }
+.summary-row strong { font-size: 1.25rem; color: var(--accent); letter-spacing: .01em; }
+.summary-row span { font-size: .82rem; color: var(--muted); }
+.summary-bar { height: .42rem; border-radius: 99px; background: color-mix(in srgb, var(--ink) 9%, var(--bg)); overflow: hidden; margin-top: .35rem; }
+.summary-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .18s ease; }
+#finish:disabled { opacity: .45; }
+#empty-review { margin: .4rem 0 .8rem; }
 .saved { font-size: .78rem; color: var(--good); margin-left: auto; }
 .link-button {
   background: none; border: none; color: var(--accent); text-decoration: underline;
@@ -45,6 +57,12 @@ header { position: sticky; top: 0; z-index: 5; }
 .hidden { display: none !important; }
 .issue-note { font-size: .8rem; color: var(--bad); margin-top: .25rem; }
 .issue-note.info { color: var(--warn); }
+.issue-crop {
+  display: block; max-width: 100%; max-height: 10rem; object-fit: contain;
+  border: 1px solid var(--line); border-radius: .3rem; margin-top: .35rem;
+  background: #000;
+}
+.pair.skipped .label { color: var(--muted); text-decoration: line-through; }
 .table-wrap { overflow-x: auto; margin: .4rem 0 .6rem; }
 .form-table { border-collapse: collapse; width: 100%; font-size: .85rem; }
 .form-table th, .form-table td { border: 1px solid var(--line); padding: .18rem .2rem; text-align: center; }

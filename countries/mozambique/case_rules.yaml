@@ -39,7 +39,9 @@ blocking:
   # A blocked page validation, or an outcome overdue after the regimen, holds the
   # HANNA number. The decision object lists the reasons for the phone screen.
   page_validation: true
-  outcome_overdue: true
+  # A missing outcome after the regimen is a prompt, not a reason to hold the
+  # number. The outcome date still blocks once a closing outcome is recorded.
+  outcome_overdue: false
   # A closed/old card does not need today's follow-up detail to be notified. These
   # block patterns are ignored once the case has a final outcome or an existing
   # HANNA number; identity and outcome-date problems still block.

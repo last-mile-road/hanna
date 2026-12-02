@@ -103,6 +103,9 @@ labels:
   cellphone_nr: Celular
   patient_reference: Pessoa de referência
   gender: Sexo
+  district: Distrito
+  locality: Localidade
+  village_name: Aldeia
   date_diagnosed: Data do diagnóstico
   admin_classification: Categoria do caso
   leprosy_classification: Classificação (PB/MB, adulto/criança)
@@ -110,8 +113,9 @@ labels:
   other_admin_comments: Outros comentários administrativos
   skinpatch_time: Há quanto tempo apareceram as manchas
   skinpatch_location: Onde estava a primeira mancha
-  itching: As lesões dão comichão
-  household_contact: Familiares ou vizinhos com lepra
+  skinpatch_itching: As lesões dão comichão
+  leprosy_contact: Familiares ou vizinhos com lepra
+  previous_leptreatment: Já teve tratamento de lepra antes
   previous_leprosy_treatment: Já teve diagnóstico e tratamento de lepra
   who_referred: Quem trouxe o doente
   nr_skinpatches: Número de manchas

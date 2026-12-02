@@ -139,6 +139,28 @@ def test_late_no_start_is_information():
     assert report["blocking"] == 0
 
 
+def test_back_visit_out_of_range_is_information_not_a_block():
+    # A follow-up column with a date is extracted and can be corrected, but a
+    # malformed grade in it never holds the notification.
+    pack = load_form_pack("mozambique", "form.back.yaml")
+    report = validate_run(
+        pack.blocks,
+        pack.pairs,
+        pack.concepts,
+        {
+            "v1_visit_date": "2026-01-01",
+            "v1_disability_grade_hand_right": "3",
+        },
+        country="mozambique",
+        as_of=AS_OF,
+    )
+    issue = next(
+        i for i in report["issues"] if i["pair_id"] == "v1_disability_grade_hand_right"
+    )
+    assert issue["severity"] == "info"
+    assert report["blocking"] == 0
+
+
 def test_grade_zero_with_abnormal_sign_is_information():
     values = base_values()
     values["insensitive_points_right_hand"] = "2"

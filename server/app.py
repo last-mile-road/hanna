@@ -24,6 +24,7 @@ import time
 import uuid
 from datetime import date, datetime, timezone
 from pathlib import Path
+from urllib.parse import urlencode
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from pydantic import BaseModel
@@ -173,6 +174,37 @@ def _run_card_path(conn, run_id: str) -> tuple[Path, str]:
 
     card = conn.execute(select(cards_t).where(cards_t.c.id == row["card_id"])).mappings().first()
     return Path(card["image_path"]), str(row["id"])
+
+
+def _crop_key(
+    run_id: str,
+    pair_id: str | None = None,
+    block_id: str | None = None,
+    bbox: list[int] | None = None,
+) -> str:
+    box = ",".join(str(int(v)) for v in bbox) if bbox else ""
+    return f"{run_id}:crop:{pair_id or ''}:{block_id or ''}:{box}"
+
+
+def _crop_url(
+    run_id: str | None,
+    pair_id: str | None = None,
+    block_id: str | None = None,
+    bbox: list[int] | None = None,
+) -> str | None:
+    """A signed crop URL for a blocking issue, or None when there is no image."""
+    if not run_id:
+        return None
+    key = _crop_key(run_id, pair_id, block_id, bbox)
+    params: dict[str, str] = {}
+    if pair_id:
+        params["pair_id"] = pair_id
+    if block_id:
+        params["block_id"] = block_id
+    if bbox:
+        params["bbox"] = ",".join(str(int(v)) for v in bbox)
+    params["sig"] = signing.sign(key)
+    return f"/api/runs/{run_id}/crop?{urlencode(params)}"
 
 
 @app.get("/api/countries")
@@ -965,6 +997,78 @@ def run_image(run_id: str, kind: str, sig: str = Query(...)):
     return FileResponse(path, media_type="image/jpeg")
 
 
+@app.get("/api/runs/{run_id}/crop")
+def run_crop(
+    run_id: str,
+    sig: str = Query(...),
+    pair_id: str | None = None,
+    block_id: str | None = None,
+    bbox: str | None = None,
+):
+    """A crop of the aligned card for one field or block, used in blocked messages."""
+    run_uuid = _uuid(run_id)
+    bbox_values: list[int] | None = None
+    if bbox:
+        try:
+            bbox_values = [int(part) for part in bbox.split(",")]
+        except ValueError as exc:
+            raise HTTPException(404, "recorte inválido") from exc
+        if len(bbox_values) != 4:
+            raise HTTPException(404, "recorte inválido")
+    key = _crop_key(run_uuid, pair_id, block_id, bbox_values)
+    if not signing.verify(key, sig):
+        raise HTTPException(403, "ligação expirada; recarregue a página")
+
+    with connect() as conn:
+        run = conn.execute(
+            select(runs_t).where(runs_t.c.id == uuid.UUID(run_uuid))
+        ).mappings().first()
+        if run is None:
+            raise HTTPException(404, "run não encontrado")
+        if bbox_values is None:
+            blocks, pairs, _ = store.form_rows(conn, run["form_id"])
+            if pair_id:
+                pair = next((item for item in pairs if item.id == pair_id), None)
+                if pair is not None:
+                    bbox_values = pair.bbox
+                    if bbox_values is None:
+                        block = next(
+                            (item for item in blocks if item.id == pair.block_id), None
+                        )
+                        bbox_values = block.bbox if block else None
+            elif block_id:
+                block = next((item for item in blocks if item.id == block_id), None)
+                bbox_values = block.bbox if block else None
+        if not bbox_values:
+            raise HTTPException(404, "recorte não disponível")
+
+    path = settings.OUTPUT_DIR / "runs" / run_uuid / "aligned.jpg"
+    if not path.exists():
+        raise HTTPException(404, "imagem ainda não disponível")
+
+    import cv2
+
+    from core import align
+
+    image = cv2.imread(str(path))
+    if image is None:
+        raise HTTPException(404, "imagem não encontrada")
+    x1, y1, x2, y2 = bbox_values
+    pad = 12
+    height, width = image.shape[:2]
+    x1, y1 = max(0, x1 - pad), max(0, y1 - pad)
+    x2, y2 = min(width, x2 + pad), min(height, y2 + pad)
+    if x2 <= x1 or y2 <= y1:
+        raise HTTPException(404, "recorte inválido")
+    crop = image[y1:y2, x1:x2]
+    digest = hashlib.sha1(key.encode()).hexdigest()[:12]
+    out = settings.OUTPUT_DIR / "runs" / run_uuid / f"crop-{digest}.jpg"
+    align.save_jpeg(crop, out)
+    return FileResponse(
+        out, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"}
+    )
+
+
 @app.get("/api/runs/{run_id}/map.png")
 def run_map(run_id: str, style: str = "map"):
     """The review map: a static PNG so the coordinate never reaches the phone's tile client.
@@ -1182,7 +1286,15 @@ def case_decision(case_id: str):
     with connect() as conn:
         if cases_mod.find_case(conn, case_id=uuid.UUID(case_id)) is None:
             raise HTTPException(404, "caso não encontrado")
-        return decision.decide_case(conn, uuid.UUID(case_id))
+        verdict = decision.decide_case(conn, uuid.UUID(case_id))
+    for item in verdict.get("blocking") or []:
+        item["crop_url"] = _crop_url(
+            item.get("run_id"),
+            item.get("pair_id"),
+            item.get("block_id"),
+            item.get("bbox"),
+        )
+    return verdict
 
 
 @app.get("/api/runs/{run_id}/review")
@@ -1362,6 +1474,11 @@ def get_review(run_id: str):
                     and by_block.get(block.id) is not None
                 ),
             }
+        )
+
+    for issue in issues:
+        issue["crop_url"] = _crop_url(
+            run_id, issue.get("pair_id"), issue.get("block_id"), issue.get("bbox")
         )
 
     return {

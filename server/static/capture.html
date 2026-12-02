@@ -59,6 +59,18 @@
   .run-review.confirmed { opacity: .75; }
   .btn-review.secondary-link { background: transparent; color: var(--accent); border: 1px solid var(--accent); font-weight: 600; }
   .btn-review.waiting { opacity: .55; pointer-events: none; }
+  .blocked-list { display: grid; gap: .8rem; margin: 1rem 0; }
+  .problem {
+    border: 1px solid var(--line); border-left: 4px solid var(--bad);
+    border-radius: .5rem; padding: .75rem; background: var(--card);
+  }
+  .problem h2 { font-size: .98rem; margin: 0 0 .4rem; }
+  .problem img {
+    display: block; width: 100%; max-height: 18rem; object-fit: contain;
+    border: 1px solid var(--line); border-radius: .35rem; background: #000;
+    margin: .3rem 0 .5rem;
+  }
+  .problem p { margin: 0; color: var(--muted); font-size: .9rem; }
   /* The number is the end of the work: one screen, nothing else to press. */
   .hanna-card { text-align: center; }
   .hanna-label { color: var(--muted); font-size: .9rem; margin: 0; }
@@ -181,7 +193,16 @@
     </div>
   </section>
 
-  <!-- 6. extraction -->
+  <!-- 6. blocked: correct on the card and photograph again -->
+  <section id="view-blocked" class="view hidden">
+    <h1>Corrija estes campos na ficha</h1>
+    <p id="blocked-intro" class="hint"></p>
+    <div id="blocked-list" class="blocked-list"></div>
+    <button id="btn-rescan">Fotografar de novo</button>
+    <button id="btn-close-blocked" class="secondary">Fechar</button>
+  </section>
+
+  <!-- 7. extraction -->
   <section id="view-progress" class="view hidden">
     <h1>A ler o cartão</h1>
     <p class="hint">O número HANNA é atribuído depois da leitura e da verificação, quando não houver condições bloqueantes.</p>
@@ -215,6 +236,6 @@
 </main>
 
 <footer><span id="net"></span></footer>
-<script src="/static/capture.js?v=13"></script>
+<script src="/static/capture.js?v=14"></script>
 </body>
 </html>

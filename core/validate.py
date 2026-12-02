@@ -62,6 +62,19 @@ def load_contract(country: str) -> dict:
     return yaml.safe_load(path.read_text()) or {}
 
 
+def severity_for(contract: dict, block_id: str | None, severity: str) -> str:
+    """Apply a country's block-scoped severity overrides.
+
+    A country can say that every issue on a follow-up visit column is
+    information, not a block, without the core knowing what a visit is.
+    """
+    for override in contract.get("severity_overrides") or []:
+        patterns = override.get("blocks") or []
+        if block_id and any(fnmatch.fnmatch(block_id, str(p)) for p in patterns):
+            return str(override.get("severity") or severity)
+    return severity
+
+
 def _bbox(pair: Pair | None, block: Block | None, override=None):
     if override:
         return override
@@ -398,6 +411,13 @@ def validate_run(
                 block=block_by_id.get("def_exam"),
                 audience=["clinician", "supervisor"],
             )
+
+    # Country policy can soften every issue on a block (for example, a
+    # follow-up visit column is information even when a grade is out of range).
+    for issue in issues:
+        issue["severity"] = severity_for(
+            contract, issue.get("block_id"), issue["severity"]
+        )
 
     blocking = sum(1 for i in issues if i["severity"] == "blocking")
     info = sum(1 for i in issues if i["severity"] == "info")

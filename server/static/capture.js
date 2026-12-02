@@ -609,6 +609,12 @@ async function maybeDecide() {
       await new Promise((resolve) => setTimeout(resolve, 2000));
     }
   }
+  if ((verdict.blocking || []).length) {
+    // A blocked page is corrected on the card, never reviewed. The number is
+    // held until a clean photograph is read.
+    showBlocked(verdict);
+    return;
+  }
   $("case-decision").classList.remove("hidden");
   (captureBody.runs || []).forEach((run) => {
     const panel = document.getElementById(`run-${run.side}`);
@@ -666,6 +672,59 @@ async function maybeDecide() {
   else $("finalise").classList.add("hidden");
   if (verdict.can_allocate && !reviewed) watchReviews();
 }
+
+function sideLabel(page) {
+  if (page === "front" || page === "draft") return "Frente";
+  if (page === "back") return "Verso";
+  return page || "Página";
+}
+
+function showBlocked(verdict) {
+  if (reviewWatch) {
+    clearInterval(reviewWatch);
+    reviewWatch = null;
+  }
+  show("view-blocked");
+  const blocking = verdict.blocking || [];
+  $("blocked-intro").textContent =
+    `${blocking.length} problema(s) impedem a notificação. ` +
+    "Corrija os campos assinalados na ficha e fotografe o cartão de novo.";
+  const list = $("blocked-list");
+  list.innerHTML = "";
+  blocking.forEach((item) => {
+    const card = document.createElement("article");
+    card.className = "problem";
+    const title = document.createElement("h2");
+    title.textContent = `${sideLabel(item.page)} · ${
+      item.label || item.pair_id || item.block_id || "campo"
+    }`;
+    card.appendChild(title);
+    if (item.crop_url) {
+      const image = document.createElement("img");
+      image.src = item.crop_url;
+      image.alt = `Recorte do campo ${item.label || item.pair_id || ""}`;
+      image.addEventListener("error", () => image.remove());
+      card.appendChild(image);
+    }
+    const message = document.createElement("p");
+    message.textContent = item.message || "";
+    card.appendChild(message);
+    list.appendChild(card);
+  });
+  $("btn-rescan").focus();
+}
+
+$("btn-rescan").addEventListener("click", () => {
+  stopCamera();
+  location.href = "/capture";
+});
+
+$("btn-close-blocked").addEventListener("click", () => {
+  stopCamera();
+  if (window.opener) window.close();
+  else if (history.length > 1) history.back();
+  else location.href = "/";
+});
 
 /* The review opens in another tab. Poll the two runs until both are reviewed,
    so the Finalizar button appears on this screen without a reload. */

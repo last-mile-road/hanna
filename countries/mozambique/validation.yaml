@@ -1,5 +1,14 @@
 version: 1
 country: mozambique
+
+# Follow-up columns are extracted when they have a date at the top; a partly
+# filled or malformed visit column is information for the reviewer, never a
+# reason to hold the notification or ask for another photograph.
+severity_overrides:
+  - blocks:
+      - "visit*"
+    severity: info
+
 required:
   patient_name:
     advice: O nome do paciente é necessário para identificar corretamente o doente.

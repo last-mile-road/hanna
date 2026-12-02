@@ -18,7 +18,17 @@ const BLOCK_LABELS = {
   treatment_follow: "Tratamento",
 };
 
+const STATUS_LABEL = {
+  review: "por rever",
+  blocked: "bloqueado",
+  ok: "ok",
+  failed: "falhou",
+  partial: "parcial",
+  done: "lido",
+};
+
 let data = null;
+let requiredIds = new Set();
 let devMode = localStorage.getItem("hanna.devMode") === "on";
 let blockedOnly = false;
 const decisions = new Map();   // pair_id -> {mode, value}
@@ -58,12 +68,26 @@ async function load() {
     return;
   }
   data = await response.json();
-  data.blocks.forEach((block) => block.pairs.forEach((pair) => pairsById.set(pair.pair_id, pair)));
+  requiredIds = new Set(data.required_review || []);
+  data.blocks.forEach((block) =>
+    block.pairs.forEach((pair) => {
+      pairsById.set(pair.pair_id, pair);
+      // A review that was already started is restored, so a reload does not
+      // ask the clinician to look at every value again.
+      if (pair.review_mode) {
+        decisions.set(pair.pair_id, {
+          mode: pair.review_mode,
+          value: pair.reviewed_value ?? null,
+        });
+      }
+    })
+  );
   $("loading").classList.add("hidden");
   $("topline").classList.remove("hidden");
+  $("review-summary").classList.remove("hidden");
   const badge = $("verdict-badge");
   badge.className = `badge ${data.validation_status || "review"}`;
-  badge.textContent = data.validation_status || data.status;
+  badge.textContent = STATUS_LABEL[data.validation_status] || data.validation_status || data.status;
   const blocking = (data.issues || []).filter((issue) => issue.severity === "blocking");
   blockedOnly = data.validation_status === "blocked" && blocking.length > 0;
   $("blocked-only").classList.toggle("hidden", blocking.length === 0);
@@ -71,11 +95,48 @@ async function load() {
   if (blocking.length) {
     $("blocking-banner").textContent = `${blocking.length} campo(s) bloqueante(s). Corrija os assinalados e digitalize de novo.`;
   }
+  if (!data.blocks.length) {
+    const empty = $("empty-review");
+    empty.classList.remove("hidden");
+    empty.textContent = blocking.length
+      ? "Não há campos para rever. Esta leitura está bloqueada: corrija a ficha e fotografe de novo."
+      : "Nada a verificar neste lado. As colunas de seguimento sem data não são verificadas.";
+  }
   render();
   const firstIssue = document.querySelector(".has-issue");
   $("next-issue").classList.toggle("hidden", !firstIssue);
   $("next-issue").addEventListener("click", () =>
     document.querySelector(".has-issue")?.scrollIntoView({ behavior: "smooth", block: "center" }));
+}
+
+function hasValue(pair) {
+  const value = pair && pair.value;
+  if (value === null || value === undefined) return false;
+  const text = String(value).trim();
+  return text !== "" && text !== "[]";
+}
+
+function countable(pair) {
+  if (!pair || pair.confirmed) return false;
+  if (pair.dev_only && !devMode) return false;
+  return (
+    hasValue(pair) ||
+    Boolean(pair.issue) ||
+    requiredIds.has(pair.pair_id) ||
+    decisions.has(pair.pair_id)
+  );
+}
+
+function countableInBlock(block) {
+  return (block.pairs || []).filter(countable);
+}
+
+function allCountable() {
+  return data.blocks.flatMap(countableInBlock);
+}
+
+function correctionsIn(pairs) {
+  return pairs.filter((pair) => decisions.get(pair.pair_id)?.mode === "corrected").length;
 }
 
 /* ---------- location card ---------- */
@@ -393,6 +454,10 @@ function render() {
   const location = renderLocation();
   if (location) container.appendChild(location);
   data.blocks.forEach((block) => {
+    const total = countableInBlock(block).length;
+    // A section with no extracted, required or flagged value is not a task.
+    // Dated follow-up columns remain because their date is a value.
+    if (!total && !block.issue) return;
     const section = document.createElement("section");
     section.className = "section";
     const sectionBlocking = (block.pairs || []).some(
@@ -406,17 +471,14 @@ function render() {
     title.textContent = (data.block_titles || {})[block.id] || BLOCK_LABELS[block.id] || block.id;
     const count = document.createElement("span");
     count.className = "count";
-    const fresh = block.pairs.filter((pair) => !pair.confirmed).length;
-    count.textContent = fresh === block.pairs.length
-      ? `${block.pairs.length} campos`
-      : `${fresh} novos de ${block.pairs.length}`;
+    count.textContent = `${total} campo${total === 1 ? "" : "s"}`;
     const reviewed = document.createElement("span");
     reviewed.className = "block-count";
     reviewed.dataset.blockCount = block.id;
     const acceptAll = document.createElement("button");
     acceptAll.className = "mini accept";
     acceptAll.dataset.acceptBlock = block.id;
-    acceptAll.textContent = (block.tables || []).length ? "Verificado" : "Tudo correcto";
+    acceptAll.textContent = (block.tables || []).length ? "Verificar restantes" : "Confirmar restantes";
     head.append(title, count, reviewed, acceptAll);
     if (block.confirm_filled) {
       // Small normal-sensation ticks can be missed. The reviewer can confirm the
@@ -444,6 +506,14 @@ function render() {
       const note = document.createElement("div");
       note.className = "issue-note" + (block.issue.severity === "info" ? " info" : "");
       note.textContent = block.issue.advice || block.issue.kind;
+      if (block.issue.crop_url) {
+        const crop = document.createElement("img");
+        crop.className = "issue-crop";
+        crop.src = block.issue.crop_url;
+        crop.alt = "Recorte do problema";
+        crop.addEventListener("error", () => crop.remove());
+        note.appendChild(crop);
+      }
       section.appendChild(note);
     }
 
@@ -467,27 +537,18 @@ function render() {
     }
 
     acceptAll.addEventListener("click", () => {
-      // A table's "Verificado" covers that table only. The complication flags and the
-      // notes in the same block are separate judgements and stay untouched.
+      // Confirm only what is still undecided. A correction is a human fact and
+      // must never be replaced by the machine's original reading.
       const tables = block.tables || [];
-      if (tables.length) {
-        const cells = new Set();
-        tables.forEach((table) => (table.rows || []).forEach((row) =>
-          row.cells.forEach((cell) => cells.add(cell))));
-        block.pairs.forEach((pair) => {
-          if (!cells.has(pair.pair_id)) return;
-          // A cell the reviewer corrected, or one with a blocking problem,
-          // must not be overwritten by the table-wide "Verificado".
-          const done = decisions.get(pair.pair_id);
-          if (done && done.mode === "corrected") return;
-          if (pair.issue && pair.issue.severity === "blocking") return;
-          decide(pair.pair_id, "accepted", null);
-        });
-        return;
-      }
-      block.pairs.forEach((pair) => {
-        if (pair.dev_only && !devMode) return;
-        decide(pair.pair_id, "accepted", null);
+      const cells = new Set();
+      tables.forEach((table) => (table.rows || []).forEach((row) =>
+        row.cells.forEach((cell) => cells.add(cell))));
+      countableInBlock(block).forEach((pair) => {
+        if (tables.length && !cells.has(pair.pair_id)) return;
+        const done = decisions.get(pair.pair_id);
+        if (done && done.mode === "corrected") return;
+        if (pair.issue && pair.issue.severity === "blocking") return;
+        if (!done) decide(pair.pair_id, "accepted", null);
       });
     });
 
@@ -532,6 +593,14 @@ function renderPair(pair) {
     const note = document.createElement("div");
     note.className = "issue-note" + (pair.issue.severity === "info" ? " info" : "");
     note.textContent = pair.issue.advice || pair.issue.kind;
+    if (pair.issue.crop_url) {
+      const crop = document.createElement("img");
+      crop.className = "issue-crop";
+      crop.src = pair.issue.crop_url;
+      crop.alt = "Recorte do campo";
+      crop.addEventListener("error", () => crop.remove());
+      note.appendChild(crop);
+    }
     row.appendChild(note);
   }
   return row;
@@ -821,6 +890,7 @@ function paint() {
     if (row) {
       row.classList.toggle("accepted", decision?.mode === "accepted");
       row.classList.toggle("corrected", decision?.mode === "corrected");
+      row.classList.toggle("skipped", decision?.mode === "skipped");
     }
     const element = wrap.querySelector(".control");
     if (element) {
@@ -841,35 +911,72 @@ function paint() {
   });
   document.querySelectorAll(".form-table tr[data-rows]").forEach((tr) => {
     const modes = tr.dataset.rows.split(",").map((id) => decisions.get(id)?.mode);
-    tr.classList.toggle("accepted", modes.length > 0 && modes.every((mode) => mode === "accepted"));
+    const settled = modes.length > 0 && modes.every(
+      (mode) => mode === "accepted" || mode === "corrected" || mode === "skipped"
+    );
+    tr.classList.toggle("accepted", settled);
+    tr.classList.toggle("corrected", modes.some((mode) => mode === "corrected"));
   });
   data.blocks.forEach((block) => {
-    let total = 0;
-    let accepted = 0;
-    block.pairs.forEach((pair) => {
-      if (pair.dev_only && !devMode) return;
-      total += 1;
-      if (decisions.get(pair.pair_id)?.mode === "accepted") accepted += 1;
-    });
+    const pairs = countableInBlock(block);
+    const total = pairs.length;
+    const done = pairs.filter((pair) => decisions.has(pair.pair_id)).length;
+    const corrections = correctionsIn(pairs);
     const counter = document.querySelector(`[data-block-count="${block.id}"]`);
-    if (counter) counter.textContent = `${accepted}/${total}`;
+    if (counter) {
+      const correctionText = corrections
+        ? ` · ${corrections} corrigido${corrections === 1 ? "" : "s"}`
+        : "";
+      counter.textContent = `${done}/${total}${correctionText}`;
+    }
     const button = document.querySelector(`[data-accept-block="${block.id}"]`);
-    if (button) button.classList.toggle("done", total > 0 && accepted === total);
+    if (!button) return;
+    const remaining = total - done;
+    const tables = (block.tables || []).length > 0;
+    if (remaining === 0) {
+      button.textContent = corrections
+        ? `Verificado com ${corrections} ${corrections === 1 ? "correção" : "correções"}`
+        : (tables ? "Verificado" : "Tudo verificado");
+    } else if (corrections) {
+      button.textContent = `Confirmar restantes (${remaining})`;
+    } else {
+      button.textContent = tables ? `Verificar restantes (${remaining})` : `Tudo correcto (${remaining})`;
+    }
+    button.classList.toggle("done", total > 0 && remaining === 0);
   });
 }
 
 function updateProgress() {
   if (!data) return;
-  let total = 0;
-  let done = 0;
-  data.blocks.forEach((block) => {
-    block.pairs.forEach((pair) => {
-      if (pair.dev_only && !devMode) return;
-      total += 1;
-      if (decisions.has(pair.pair_id)) done += 1;
-    });
-  });
-  $("progress").textContent = `${done} de ${total} revistos`;
+  const pairs = allCountable();
+  const total = pairs.length;
+  const done = pairs.filter((pair) => decisions.has(pair.pair_id)).length;
+  const corrections = correctionsIn(pairs);
+  const remaining = total - done;
+  $("progress").textContent = total
+    ? `${done} de ${total} verificados`
+    : "Nada a verificar";
+  $("summary-count").textContent = `${done} de ${total}`;
+  $("summary-remaining").textContent = total === 0
+    ? "Nada a verificar"
+    : remaining === 0
+      ? "Tudo verificado"
+      : `faltam ${remaining}`;
+  $("summary-fill").style.width = total ? `${Math.round((done / total) * 100)}%` : "100%";
+  if (corrections) {
+    $("summary-remaining").textContent += ` · ${corrections} corrigido${corrections === 1 ? "" : "s"}`;
+  }
+  const blocked = data.validation_status === "blocked";
+  const badge = $("verdict-badge");
+  if (!blocked) {
+    badge.textContent = total === 0
+      ? "nada a verificar"
+      : remaining === 0 ? "verificado" : "por rever";
+  }
+  $("finish").disabled = blocked || (total > 0 && remaining > 0);
+  $("finish").textContent = total > 0 && remaining > 0
+    ? `Terminar (faltam ${remaining})`
+    : "Terminar";
 }
 
 function showNextStep() {
@@ -908,57 +1015,20 @@ function showNextStep() {
 }
 
 $("finish").addEventListener("click", async () => {
-  timers.forEach((timer) => clearTimeout(timer));
-  timers.clear();
-
-  // Untouched is not the same as accepted: a value nobody looked at must not count as
-  // confirmed in the statistics or the training set. Record the remainder as skipped.
-  // Hard gate: the key fields of the card must have a decision. A pair already
-  // confirmed on an earlier capture counts as decided even though it is hidden.
-  const required = (data.required_review || []).filter((pairId) => {
-    const pair = pairsById.get(pairId);
-    if (pair && pair.confirmed) return false;
-    return !decisions.has(pairId);
-  });
-  if (required.length) {
-    const names = required.map((pairId) => pairsById.get(pairId)?.label || pairId);
-    window.alert(
-      "Faltam campos essenciais por confirmar:\n\n• " + names.join("\n• ") +
-      "\n\nConfirme cada um (✓) antes de terminar."
-    );
+  if (!data) return;
+  const remaining = allCountable().filter((pair) => !decisions.has(pair.pair_id)).length;
+  if (remaining > 0) {
+    flash(`Faltam ${remaining} campos por verificar`);
+    updateProgress();
     return;
   }
 
-  const untouched = [];
-  data.blocks.forEach((block) => {
-    block.pairs.forEach((pair) => {
-      if (pair.dev_only && !devMode) return;
-      if (!decisions.has(pair.pair_id)) untouched.push(pair.pair_id);
-    });
-  });
-
-  if (untouched.length) {
-    const ok = confirm(
-      `Faltam ${untouched.length} campos por rever.\n\n` +
-      "Continuar regista-os como NÃO revistos (não contam como correctos)."
-    );
-    if (!ok) return;
-    $("finish").textContent = "A guardar…";
-    try {
-      await fetch(`/api/runs/${runId}/review`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          reviews: untouched.map((pair_id) => ({ pair_id, mode: "skipped" })),
-        }),
-      });
-    } catch (error) {
-      $("finish").textContent = "Terminar";
-      return;
-    }
-  }
-
   $("finish").textContent = "A guardar…";
+  // Let the last debounced decision reach the server before the side is marked
+  // finished; clearing its timer here would lose the value.
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  timers.forEach((timer) => clearTimeout(timer));
+  timers.clear();
   await saveQueue;
   // Record that this side is finished. The capture screen polls this and turns
   // the badge to Confirmado, so the number button appears there.
