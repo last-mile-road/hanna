@@ -1,7 +1,7 @@
 from datetime import date
 
 from core.forms import load_form_pack
-from core.validate import validate_run
+from core.validate import load_contract, severity_for, validate_run
 
 AS_OF = date(2026, 10, 28)
 
@@ -137,6 +137,12 @@ def test_late_no_start_is_information():
     report = run(values)
     assert any(i["kind"] == "cross_check" and i["severity"] == "info" for i in report["issues"])
     assert report["blocking"] == 0
+
+
+def test_table_warning_severity_follows_the_block():
+    contract = load_contract("mozambique")
+    assert severity_for(contract, "visit1_def_exam", "blocking") == "info"
+    assert severity_for(contract, "def_exam", "blocking") == "blocking"
 
 
 def test_back_visit_out_of_range_is_information_not_a_block():
