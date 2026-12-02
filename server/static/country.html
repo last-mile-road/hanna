@@ -207,7 +207,9 @@
     showUser((await response.json()).field_user);
   });
 
-  document.getElementById("notify").addEventListener("click", () => { location.href = "/capture"; });
+  document.getElementById("notify").addEventListener("click", () => {
+    location.href = "/capture?country=" + encodeURIComponent(code);
+  });
 
   signinTile.addEventListener("click", () => {
     document.getElementById("signin").scrollIntoView({behavior:"smooth"});

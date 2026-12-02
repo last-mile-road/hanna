@@ -13,7 +13,7 @@ from sqlalchemy import delete, select, update
 
 from . import settings
 from .auth import audit, new_token, now, token_hash
-from .schema import field_sessions, field_users
+from .schema import countries, field_sessions, field_users
 
 
 def by_moh(conn, country_id: int, moh_id: str) -> dict | None:
@@ -102,8 +102,10 @@ def resolve(conn, token: str | None) -> dict | None:
             field_users.c.status,
             field_users.c.facility,
             field_users.c.country_id,
+            countries.c.code.label("country_code"),
         )
         .join(field_sessions, field_sessions.c.field_user_id == field_users.c.id)
+        .join(countries, countries.c.id == field_users.c.country_id)
         .where(
             field_sessions.c.id == token_hash(token),
             field_sessions.c.expires_at > now(),

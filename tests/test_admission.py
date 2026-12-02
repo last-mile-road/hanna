@@ -29,6 +29,12 @@ def test_registry_declares_the_two_sides():
     assert specs[1].required is False  # require_back controls it
 
 
+def test_workflows_always_capture_both_sides():
+    workflows = admission.load_workflows("mozambique")
+    assert [workflow.id for workflow in workflows] == ["notification"]
+    assert workflows[0].page_ids == ["front", "back"]
+
+
 def test_front_photo_matches_the_front():
     match = admission.match_image(_front(), _specs(), shot_no=1)
     assert match.spec is not None and match.spec.id == "front"

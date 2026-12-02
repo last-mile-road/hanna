@@ -45,6 +45,20 @@ class PageSpec:
 
 
 @dataclass
+class Workflow:
+    """A named set of pages a country asks the field user to capture.
+
+    The pages are still the template registry; a workflow only chooses which
+    of them belong to one form. Both sides normally appear in every workflow so
+    a HANNA number written on either side is found.
+    """
+
+    id: str
+    label: str
+    page_ids: list[str]
+
+
+@dataclass
 class PageMatch:
     spec: PageSpec | None
     shot_no: int
@@ -89,6 +103,38 @@ def load_pages(country: str) -> list[PageSpec]:
     if not specs:
         raise ValueError(f"page registry is empty: {path}")
     return specs
+
+
+def load_workflows(country: str) -> list[Workflow]:
+    """Named page sets from pages.yaml. No declaration means one default set."""
+    path = settings.COUNTRIES_DIR / country / "pages.yaml"
+    data = yaml.safe_load(path.read_text()) or {}
+    specs = load_pages(country)
+    by_id = {spec.id: spec for spec in specs}
+    workflows: list[Workflow] = []
+    for raw in data.get("workflows") or []:
+        page_ids = [str(item) for item in raw.get("pages") or []]
+        missing = [item for item in page_ids if item not in by_id]
+        if missing:
+            raise ValueError(
+                f"workflow {raw.get('id')} names unknown pages: {', '.join(missing)}"
+            )
+        workflows.append(
+            Workflow(
+                id=str(raw["id"]),
+                label=str(raw.get("label") or raw["id"]),
+                page_ids=page_ids,
+            )
+        )
+    if workflows:
+        return workflows
+    return [
+        Workflow(
+            id="default",
+            label="",
+            page_ids=[spec.id for spec in specs],
+        )
+    ]
 
 
 def _rotation(homography: np.ndarray) -> int:

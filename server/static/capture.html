@@ -9,37 +9,46 @@
 <style>
   .capture-main { max-width: 62rem; }
   .capture-wrap { display: block; }
-  .stage.a4 {
-    width: min(100%, calc(68vh * 210 / 297));
-    margin: 0 auto;
-    aspect-ratio: 210 / 297;
-    background: #000;
+  .capture-visual { min-width: 0; }
+  /* The stage takes the camera's own aspect ratio in JS, so the preview has no
+     letterbox. The one solid line is the only boundary. */
+  .stage {
+    width: 100%; max-height: 70vh; margin: 0 auto;
+    aspect-ratio: 3 / 4; background: #000;
   }
-  .stage.a4 video, .stage.a4 img { width: 100%; height: 100%; object-fit: contain; }
+  .stage video, .stage img { width: 100%; height: 100%; object-fit: contain; }
   .frame-guide {
-    position: absolute; inset: 4.5%; border: 2px dashed rgba(255,255,255,.75);
-    border-radius: .4rem; pointer-events: none;
+    position: absolute; top: 6%; bottom: 6%; left: 50%;
+    transform: translateX(-50%); aspect-ratio: 210 / 297;
+    border: 2px solid #fff; border-radius: .5rem; pointer-events: none;
+    box-shadow: 0 0 0 9999px rgba(0,0,0,.35);
   }
   .frame-guide span {
-    position: absolute; left: 50%; top: -1.6rem; transform: translateX(-50%);
-    color: #fff; background: rgba(0,0,0,.45); padding: .1rem .5rem;
-    border-radius: 1rem; font-size: .75rem; white-space: nowrap;
+    position: absolute; left: 50%; top: -1.7rem; transform: translateX(-50%);
+    color: #fff; background: rgba(0,0,0,.55); padding: .1rem .5rem;
+    border-radius: 1rem; font-size: .75rem; white-space: normal;
+    width: max-content; max-width: 90%; text-align: center; line-height: 1.2;
   }
   .focus-dot {
     position: absolute; width: 4.2rem; height: 4.2rem; margin: -2.1rem 0 0 -2.1rem;
     border: 2px solid #fff; border-radius: 50%; pointer-events: none;
     box-shadow: 0 0 0 1px rgba(0,0,0,.35);
   }
+  .capture-primary {
+    display: flex; flex-direction: column; align-items: center; gap: .5rem;
+    margin-top: .55rem;
+  }
+  .capture-primary > button:not(.shutter) { width: 100%; margin: 0; }
   .rail { margin-top: .8rem; }
   .rail .card { margin-bottom: .6rem; }
   .shutter {
     width: 5.2rem; height: 5.2rem; padding: 0; border-radius: 50%;
-    margin: .8rem auto .2rem; display: block; font-size: .85rem; line-height: 1.1;
+    margin: 0; display: block; font-size: .85rem; line-height: 1.1;
     background: var(--accent); color: var(--accent-ink); border: 4px solid #fff;
     box-shadow: 0 0 0 2px var(--accent);
   }
   .side-badge { display: inline-block; font-weight: 700; padding: .15rem .6rem; border-radius: 1rem; background: #e7f3ea; color: var(--good); }
-  .thumbs { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; margin: 1rem 0; }
+  .thumbs { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .7rem; margin: 1rem 0; }
   .thumb { border: 1px solid var(--line); border-radius: .5rem; padding: .4rem; background: var(--card); }
   .thumb img { width: 100%; height: auto; display: block; border-radius: .3rem; background: #000; }
   .thumb .thumb-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: .35rem; font-size: .85rem; }
@@ -82,10 +91,11 @@
   .hanna-where { width: 100%; height: auto; border: 1px solid var(--line); border-radius: .4rem; margin: .6rem 0 .4rem; }
   .hanna-actions { display: grid; gap: .6rem; margin-top: .8rem; }
   .hanna-actions button { width: 100%; }
-  @media (orientation: landscape) and (max-height: 34rem) {
+  @media (orientation: landscape) and (max-height: 40rem) {
     .capture-wrap { display: flex; gap: .8rem; align-items: flex-start; }
-    .stage.a4 { flex: 1 1 auto; height: 72vh; max-height: 72vh; aspect-ratio: auto; }
-    .rail { width: 12.5rem; flex: none; margin-top: 0; max-height: 72vh; overflow-y: auto; }
+    .capture-visual { flex: 1 1 auto; }
+    .stage { height: 55vh; max-height: 55vh; aspect-ratio: auto; }
+    .rail { width: 13rem; flex: none; margin-top: 0; max-height: 86vh; overflow-y: auto; }
     .shutter { width: 4.4rem; height: 4.4rem; }
   }
   @media (min-width: 48rem) {
@@ -114,29 +124,36 @@
     <button id="consent-next" disabled>Continuar</button>
   </section>
 
-  <!-- 2. country -->
-  <section id="view-country" class="view hidden">
-    <h1>País</h1>
+  <!-- 2. form, only when the country has more than one -->
+  <section id="view-form" class="view hidden">
+    <h1>Formulário</h1>
     <div class="card">
-      <label for="country">Cartão a testar</label>
-      <select id="country">
-        <option value="mozambique">Moçambique — Ficha clínica lepra</option>
-      </select>
-      <p class="hint" style="margin-top:.6rem">A frente e o verso são fotografados na mesma sessão. O sistema identifica cada lado.</p>
+      <label for="workflow">O que vai registar?</label>
+      <select id="workflow"></select>
+      <p id="workflow-note" class="hint" style="margin-top:.6rem">
+        A frente e o verso são fotografados na mesma sessão. O sistema identifica cada lado.
+      </p>
     </div>
-    <button id="country-next">Abrir câmara</button>
+    <button id="workflow-next">Abrir câmara</button>
   </section>
 
   <!-- 3. capture -->
   <section id="view-capture" class="view hidden">
     <h1>Fotografar o cartão</h1>
     <div class="capture-wrap">
-      <div class="stage a4" id="stage">
-        <video id="video" playsinline muted autoplay class="hidden"></video>
-        <img id="preview" alt="" class="hidden">
-        <div class="frame-guide"><span>Enquadre o cartão dentro do guia</span></div>
-        <div id="focus-dot" class="focus-dot hidden"></div>
-        <div id="placeholder" class="placeholder">A câmara ainda não está aberta</div>
+      <div class="capture-visual">
+        <div class="stage" id="stage">
+          <video id="video" playsinline muted autoplay class="hidden"></video>
+          <img id="preview" alt="" class="hidden">
+          <div class="frame-guide"><span>Mantenha o cartão dentro da linha</span></div>
+          <div id="focus-dot" class="focus-dot hidden"></div>
+          <div id="placeholder" class="placeholder">A câmara ainda não está aberta</div>
+        </div>
+        <div class="capture-primary">
+          <button id="btn-start">Abrir câmara</button>
+          <button id="btn-shot" class="shutter hidden">Fotografar</button>
+          <button id="btn-continue" class="hidden">Continuar</button>
+        </div>
       </div>
       <div class="rail">
         <div class="card">
@@ -149,10 +166,7 @@
             <div id="gate-reason" class="gate-reason"></div>
           </div>
           <p id="size-note" class="hint"></p>
-          <button id="btn-start">Abrir câmara</button>
           <button id="btn-torch" class="secondary hidden">Luz da câmara</button>
-          <button id="btn-shot" class="shutter hidden">Fotografar</button>
-          <button id="btn-continue" class="hidden">Continuar</button>
           <button id="btn-retake" class="secondary hidden">Repetir este lado</button>
           <label class="file-fallback">
             <input type="file" id="file" accept="image/jpeg,image/png" hidden>
@@ -164,20 +178,11 @@
     </div>
   </section>
 
-  <!-- 4. review both sides -->
+  <!-- 4. review the photographs -->
   <section id="view-review" class="view hidden">
-    <h1>Rever as duas fotografias</h1>
-    <div class="thumbs">
-      <div class="thumb">
-        <div class="thumb-head"><strong>Frente</strong><button class="secondary" data-retake="front">Repetir</button></div>
-        <img id="thumb-front" alt="Frente do cartão">
-      </div>
-      <div class="thumb">
-        <div class="thumb-head"><strong>Verso</strong><button class="secondary" data-retake="back">Repetir</button></div>
-        <img id="thumb-back" alt="Verso do cartão">
-      </div>
-    </div>
-    <p class="hint">As duas páginas são enviadas juntas. O sistema confirma o enquadramento antes de iniciar a leitura.</p>
+    <h1>Rever as fotografias</h1>
+    <div id="thumbs" class="thumbs"></div>
+    <p class="hint">As páginas são enviadas juntas. O sistema confirma o enquadramento antes de iniciar a leitura.</p>
     <button id="btn-send">Enviar para análise</button>
     <p id="send-note" class="hint"></p>
   </section>
@@ -187,10 +192,7 @@
     <h1 id="admission-title">Resultado</h1>
     <p id="admission-message" class="hint"></p>
     <div id="admission-pages"></div>
-    <div class="actions">
-      <button id="btn-retake-front" class="secondary hidden">Repetir frente</button>
-      <button id="btn-retake-back" class="secondary hidden">Repetir verso</button>
-    </div>
+    <div class="actions" id="admission-actions"></div>
   </section>
 
   <!-- 6. blocked: correct on the card and photograph again -->
@@ -211,7 +213,7 @@
       <p id="decision-message" class="hint"></p>
     </div>
     <div id="finalise" class="card hidden" style="margin-top:1rem">
-      <p class="hint">As duas páginas foram lidas e revistas. Finalize para obter o número HANNA do caso. O resultado do tratamento vem do verso revisto; se o tratamento já terminou e o verso estiver em branco, o número fica retido.</p>
+      <p class="hint">As páginas foram lidas e revistas. Finalize para obter o número HANNA do caso. O resultado do tratamento vem do verso revisto; se o tratamento já terminou e o verso estiver em branco, o número fica retido.</p>
       <button id="btn-finalise">Finalizar e obter número HANNA</button>
       <p id="number-note" class="hint"></p>
     </div>
@@ -236,6 +238,6 @@
 </main>
 
 <footer><span id="net"></span></footer>
-<script src="/static/capture.js?v=14"></script>
+<script src="/static/capture.js?v=15"></script>
 </body>
 </html>

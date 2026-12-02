@@ -136,6 +136,7 @@ def field_view(user: dict) -> dict:
         "role": user["role"],
         "facility": user.get("facility"),
         "status": user["status"],
+        "country_code": user.get("country_code"),
     }
 
 

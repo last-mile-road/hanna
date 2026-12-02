@@ -5,6 +5,14 @@
 # the card edges are inside the frame. `form_variant` is the published form
 # definition that later reads the page; `required` is the default requirement,
 # and the API's `require_back` flag can relax the back for an exception.
+# A workflow is the choice a field user makes on the phone. Both sides are
+# captured in every workflow, because the HANNA number may be written on either
+# one. A second form can add a workflow with its own page set.
+workflows:
+  - id: notification
+    label: Notificação e seguimento
+    pages: [front, back]
+
 pages:
   - id: front
     label: Frente

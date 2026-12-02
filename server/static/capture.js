@@ -16,22 +16,56 @@ const show = (id) => {
 
 let stream = null;
 let track = null;
+let countryCode = new URLSearchParams(location.search).get("country");
+let workflows = [];
+let selectedWorkflow = null;
+let pages = [];
+let currentIndex = 0;
 let currentSide = "front";
-const shots = { front: null, back: null };
+let workflowsReady = false;
+const shots = {};
 let cameraInfo = {};
 let captureBody = null;
 let runStates = {};
 
 /* ---------- flow ---------- */
 
-$("consent").addEventListener("change", (e) => { $("consent-next").disabled = !e.target.checked; });
-$("consent-next").addEventListener("click", () => show("view-country"));
-$("country-next").addEventListener("click", () => {
-  currentSide = "front";
+function updateConsent() {
+  $("consent-next").disabled = !$("consent").checked || !workflowsReady;
+}
+
+$("consent").addEventListener("change", updateConsent);
+$("consent-next").addEventListener("click", () => {
+  if (!workflowsReady) return;
+  if (workflows.length > 1) {
+    show("view-form");
+    return;
+  }
+  openCapture();
+});
+
+$("workflow").addEventListener("change", () => {
+  selectedWorkflow = workflows.find((item) => item.id === $("workflow").value) || workflows[0];
+  const note = $("workflow-note");
+  if (note) note.textContent = "A frente e o verso são fotografados na mesma sessão.";
+});
+
+$("workflow-next").addEventListener("click", () => {
+  selectedWorkflow = workflows.find((item) => item.id === $("workflow").value) || workflows[0];
+  openCapture();
+});
+
+function openCapture() {
+  if (!selectedWorkflow) return;
+  pages = selectedWorkflow.pages || [];
+  if (!pages.length) return;
+  currentIndex = 0;
+  currentSide = pages[0].id;
+  Object.keys(shots).forEach((key) => delete shots[key]);
   setSideLabel();
   show("view-capture");
   startCamera();
-});
+}
 
 if (/FBAN|FBAV|Instagram|Line\/|WhatsApp/i.test(navigator.userAgent)) {
   $("file-note").textContent = "Está a abrir dentro de outra aplicação. A câmara pode não funcionar: abra o link no Chrome ou Safari.";
@@ -40,9 +74,23 @@ if (/FBAN|FBAV|Instagram|Line\/|WhatsApp/i.test(navigator.userAgent)) {
 
 /* ---------- camera ---------- */
 
+function setStageAspect(width, height) {
+  if (width && height) $("stage").style.aspectRatio = `${width} / ${height}`;
+}
+
+$("video").addEventListener("loadedmetadata", () => {
+  setStageAspect($("video").videoWidth, $("video").videoHeight);
+});
+$("preview").addEventListener("load", () => {
+  setStageAspect($("preview").naturalWidth, $("preview").naturalHeight);
+});
+
 async function startCamera() {
   if (stream) {
     $("video").srcObject = stream;
+    if ($("video").videoWidth) {
+      setStageAspect($("video").videoWidth, $("video").videoHeight);
+    }
     $("video").classList.remove("hidden");
     $("placeholder").classList.add("hidden");
     $("btn-start").classList.add("hidden");
@@ -52,7 +100,12 @@ async function startCamera() {
   $("placeholder").textContent = "A abrir a câmara…";
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: "environment" }, width: { ideal: 3840 }, height: { ideal: 2160 } },
+      video: {
+        facingMode: { ideal: "environment" },
+        width: { ideal: 3840 },
+        height: { ideal: 2160 },
+        aspectRatio: { ideal: 3 / 4 },
+      },
       audio: false,
     });
   } catch (err) {
@@ -66,6 +119,7 @@ async function startCamera() {
   track = stream.getVideoTracks()[0];
   const video = $("video");
   video.srcObject = stream;
+  if (video.videoWidth) setStageAspect(video.videoWidth, video.videoHeight);
   video.classList.remove("hidden");
   $("placeholder").classList.add("hidden");
   $("btn-start").classList.add("hidden");
@@ -205,28 +259,28 @@ function acceptCanvas(canvas, side) {
       $("btn-shot").classList.remove("hidden");
       return;
     }
-    if (shots.front && shots.back) {
-      $("btn-continue").textContent = "Rever as duas fotografias";
-    } else if (side === "front") {
-      $("btn-continue").textContent = "Fotografar o verso";
-    } else {
-      $("btn-continue").textContent = "Rever as duas fotografias";
-    }
+    const allDone = pages.every((page) => shots[page.id]);
+    const next = pages[currentIndex + 1];
+    $("btn-continue").textContent = allDone
+      ? "Rever as fotografias"
+      : next ? `Fotografar ${(next.label || next.id).toLowerCase()}` : "Rever as fotografias";
     $("btn-continue").classList.remove("hidden");
   }, "image/jpeg", 0.9);
 }
 
 $("btn-retake").addEventListener("click", () => retake(currentSide));
 
-loadCountries();
+loadWorkflows();
 
 $("btn-continue").addEventListener("click", () => {
-  if (shots.front && shots.back) {
+  if (pages.every((page) => shots[page.id])) {
     toReview();
     return;
   }
-  if (currentSide === "front" && shots.front) {
-    currentSide = "back";
+  const nextIndex = pages.findIndex((page) => !shots[page.id]);
+  if (nextIndex >= 0) {
+    currentIndex = nextIndex;
+    currentSide = pages[currentIndex].id;
     setSideLabel();
     resetStage();
     return;
@@ -236,6 +290,8 @@ $("btn-continue").addEventListener("click", () => {
 
 function retake(side) {
   shots[side] = null;
+  const index = pages.findIndex((page) => page.id === side);
+  currentIndex = index >= 0 ? index : currentIndex;
   currentSide = side;
   setSideLabel();
   show("view-capture");
@@ -247,15 +303,25 @@ function retake(side) {
   } else {
     $("video").srcObject = stream;
     $("video").play().catch(() => {});
+    setStageAspect($("video").videoWidth, $("video").videoHeight);
   }
   window.scrollTo(0, 0);
 }
 
+function pageLabel(pageId) {
+  const page = pages.find((item) => item.id === pageId);
+  if (page && page.label) return page.label;
+  if (pageId === "front") return "Frente";
+  if (pageId === "back") return "Verso";
+  return pageId || "Página";
+}
+
 function setSideLabel() {
-  $("side-label").textContent = currentSide === "front" ? "Frente" : "Verso";
-  $("side-hint").textContent = currentSide === "front"
-    ? "Coloque a frente do cartão no guia, com luz uniforme."
-    : "Vire o cartão. Coloque o verso no guia, com luz uniforme.";
+  const label = pageLabel(currentSide);
+  $("side-label").textContent = label;
+  $("side-hint").textContent = currentSide === "back"
+    ? "Vire o cartão. Coloque o verso no guia, com luz uniforme. A fotografia inteira é enviada."
+    : "Coloque o cartão no guia, com luz uniforme. A fotografia inteira é enviada.";
 }
 
 function resetStage() {
@@ -333,34 +399,50 @@ function renderGate(result) {
   $("gate-reason").textContent = result.reasons.join(" ");
 }
 
-/* ---------- review both sides ---------- */
+/* ---------- review the photographs ---------- */
 
 function toReview() {
-  if (!shots.front || !shots.back) return;
-  $("thumb-front").src = URL.createObjectURL(shots.front.blob);
-  $("thumb-back").src = URL.createObjectURL(shots.back.blob);
+  if (pages.some((page) => !shots[page.id])) return;
+  const wrap = $("thumbs");
+  wrap.innerHTML = "";
+  pages.forEach((page) => {
+    const thumb = document.createElement("div");
+    thumb.className = "thumb";
+    const head = document.createElement("div");
+    head.className = "thumb-head";
+    const title = document.createElement("strong");
+    title.textContent = page.label || page.id;
+    const retakeButton = document.createElement("button");
+    retakeButton.className = "secondary";
+    retakeButton.textContent = "Repetir";
+    retakeButton.addEventListener("click", () => retake(page.id));
+    head.append(title, retakeButton);
+    const image = document.createElement("img");
+    image.alt = page.label || page.id;
+    image.src = URL.createObjectURL(shots[page.id].blob);
+    thumb.append(head, image);
+    wrap.appendChild(thumb);
+  });
   $("send-note").textContent = "";
   $("btn-send").disabled = false;
   show("view-review");
 }
 
-document.querySelectorAll("[data-retake]").forEach((button) => {
-  button.addEventListener("click", () => retake(button.dataset.retake));
-});
-
 $("btn-send").addEventListener("click", sendCapture);
 
 async function sendCapture() {
-  if (!shots.front || !shots.back) return;
+  if (pages.some((page) => !shots[page.id])) return;
   // The photographs are already in memory. Release the camera and the torch
   // now, not after the upload: nothing on screen needs the stream any more.
   stopCamera();
   $("btn-send").disabled = true;
   $("btn-send").textContent = "A enviar…";
   const form = new FormData();
-  form.append("files", shots.front.blob, "frente.jpg");
-  form.append("files", shots.back.blob, "verso.jpg");
-  form.append("country", $("country").value);
+  pages.forEach((page) => {
+    form.append("files", shots[page.id].blob, `${page.id}.jpg`);
+  });
+  form.append("country", countryCode);
+  if (selectedWorkflow) form.append("workflow", selectedWorkflow.id);
   form.append("attested_dummy", "true");
   form.append("client", JSON.stringify(cameraInfo));
 
@@ -403,38 +485,81 @@ function showAdmission(body) {
     div.innerHTML = `<strong>${page.label || page.side || "página"}${page.rotation ? ` · ${page.rotation}°` : ""}</strong><span>${reasons || (page.admission === "good" ? "Aceite." : "")}</span>`;
     box.appendChild(div);
   });
-  const needsRetake = !admitted;
-  $("btn-retake-front").classList.toggle("hidden", !needsRetake);
-  $("btn-retake-back").classList.toggle("hidden", !needsRetake);
-  $("btn-retake-front").onclick = () => retake("front");
-  $("btn-retake-back").onclick = () => retake("back");
+  const actions = $("admission-actions");
+  actions.innerHTML = "";
+  if (!admitted) {
+    pages.forEach((page) => {
+      const button = document.createElement("button");
+      button.className = "secondary";
+      button.textContent = `Repetir ${(page.label || page.id).toLowerCase()}`;
+      button.addEventListener("click", () => retake(page.id));
+      actions.appendChild(button);
+    });
+  }
 }
 
-/* The portal serves every country; the select is filled from the ledger so a
-   new country pack appears without touching this page. */
-async function loadCountries() {
-  const select = $("country");
-  if (!select) return;
+/* The country comes from the QR link or the field session. The page chooses a
+   workflow only when the country has more than one; every workflow captures
+   the whole card. */
+async function loadWorkflows() {
   try {
-    const response = await fetch("/api/countries", { cache: "no-store" });
-    if (!response.ok) throw new Error("countries");
-    const body = await response.json();
-    const usable = (body.countries || []).filter(
-      (item) => item.has_forms && item.pack
+    if (!countryCode) {
+      try {
+        const me = await fetch("/field/me", { cache: "no-store" });
+        if (me.ok) {
+          const data = await me.json();
+          countryCode = data.field_user?.country_code || null;
+        }
+      } catch { /* not signed in as a field user */ }
+    }
+    if (!countryCode) {
+      const response = await fetch("/api/countries", { cache: "no-store" });
+      if (response.ok) {
+        const body = await response.json();
+        const usable = (body.countries || []).filter(
+          (item) => item.has_forms && item.pack
+        );
+        if (usable.length) countryCode = usable[0].code;
+      }
+    }
+    if (!countryCode) throw new Error("country");
+    const response = await fetch(
+      `/api/countries/${encodeURIComponent(countryCode)}/workflows`,
+      { cache: "no-store" }
     );
-    if (!usable.length) return;
-    const current = select.value;
-    select.innerHTML = "";
-    usable.forEach((item) => {
-      const option = document.createElement("option");
-      option.value = item.code;
-      option.textContent = item.name;
-      select.appendChild(option);
-    });
-    if (usable.some((item) => item.code === current)) select.value = current;
+    if (!response.ok) throw new Error("workflows");
+    const body = await response.json();
+    workflows = body.workflows || [];
   } catch {
-    // Keep the static option: a portal with one country still works offline.
+    workflows = [];
   }
+  if (!workflows.length) {
+    // A country with no workflow declaration still captures both sides.
+    workflows = [
+      {
+        id: "default",
+        label: "Notificação e seguimento",
+        pages: [
+          { id: "front", label: "Frente", required: true },
+          { id: "back", label: "Verso", required: true },
+        ],
+      },
+    ];
+  }
+  selectedWorkflow = workflows[0];
+  const select = $("workflow");
+  select.innerHTML = "";
+  workflows.forEach((workflow) => {
+    const option = document.createElement("option");
+    option.value = workflow.id;
+    option.textContent = workflow.label || workflow.id;
+    select.appendChild(option);
+  });
+  $("workflow-note").textContent = workflows.length > 1
+    ? "Escolha o formulário. A frente e o verso são fotografados na mesma sessão."
+    : "A frente e o verso são fotografados na mesma sessão.";
+  workflowsReady = true;
+  updateConsent();
 }
 
 /* ---------- extraction progress ---------- */
@@ -453,7 +578,7 @@ function startProgress(body) {
     panel.className = "run-panel";
     panel.id = `run-${run.side}`;
     panel.innerHTML = `
-      <h2><span>${run.side === "front" ? "Frente" : "Verso"}</span><span class="badge review" data-status>Em fila</span></h2>
+      <h2><span>${pageLabel(run.side)}</span><span class="badge review" data-status>Em fila</span></h2>
       <p class="muted" data-detail>0 blocos</p>
       <div class="run-review hidden" data-review>
         <span class="badge review" data-review-badge>Por rever</span>

@@ -252,6 +252,38 @@ def country_ui(code: str, page: str = "country"):
     return {"strings": yaml.safe_load(path.read_text()) or {}}
 
 
+@app.get("/api/countries/{code}/workflows")
+def country_workflows(code: str):
+    """The forms a country's field user can start, and the pages each one needs."""
+    if not re.fullmatch(r"[a-z0-9_]+", code):
+        raise HTTPException(404, "unknown country")
+    if not (settings.COUNTRIES_DIR / code).is_dir():
+        raise HTTPException(404, "unknown country")
+    try:
+        specs = {spec.id: spec for spec in admission.load_pages(code)}
+        workflows = admission.load_workflows(code)
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(503, str(exc)) from exc
+    return {
+        "country": code,
+        "workflows": [
+            {
+                "id": workflow.id,
+                "label": workflow.label or workflow.id,
+                "pages": [
+                    {
+                        "id": page_id,
+                        "label": specs[page_id].label,
+                        "required": specs[page_id].required,
+                    }
+                    for page_id in workflow.page_ids
+                ],
+            }
+            for workflow in workflows
+        ],
+    }
+
+
 @app.get("/api/countries/{code}/qr.png")
 def country_qr(code: str, request: Request):
     """The country QR, for the wall and for the portal. Points at /c/<code>."""
@@ -450,6 +482,7 @@ def create_capture(
     hanna_number: str | None = Form(None),
     government_id: str | None = Form(None),
     client: str | None = Form(None),
+    workflow: str | None = Form(None),
     require_back: bool = Form(True),
     start_extraction: bool = Form(True),
 ):
@@ -483,6 +516,15 @@ def create_capture(
 
     try:
         specs = admission.load_pages(country)
+        if workflow:
+            chosen = next(
+                (item for item in admission.load_workflows(country) if item.id == workflow),
+                None,
+            )
+            if chosen is None:
+                raise HTTPException(422, f"Formulário desconhecido: {workflow}")
+            allowed = set(chosen.page_ids)
+            specs = [spec for spec in specs if spec.id in allowed]
     except (FileNotFoundError, ValueError) as exc:
         raise HTTPException(503, str(exc)) from exc
 
