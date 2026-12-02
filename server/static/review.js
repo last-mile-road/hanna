@@ -93,7 +93,9 @@ async function load() {
   $("blocked-only").classList.toggle("hidden", blocking.length === 0);
   $("blocking-banner").classList.toggle("hidden", !blockedOnly);
   if (blocking.length) {
-    $("blocking-banner").textContent = `${blocking.length} campo(s) bloqueante(s). Corrija os assinalados e digitalize de novo.`;
+    $("blocking-banner").innerHTML =
+      `${blocking.length} campo(s) bloqueante(s). Corrija os assinalados e digitalize de novo. ` +
+      '<a href="/capture">Fotografar de novo</a>';
   }
   if (!data.blocks.length) {
     const empty = $("empty-review");
