@@ -328,6 +328,19 @@ def decide_case(
                     "message": "O resultado está marcado mas a data do resultado está em falta no verso.",
                 }
             )
+        if outcome_date and not outcome:
+            blocking.append(
+                {
+                    "page": "back",
+                    "kind": "outcome_type_missing",
+                    "pair_id": "outcome_decision",
+                    "block_id": "outcome_choice",
+                    "run_id": back_run_id,
+                    "bbox": None,
+                    "label": labels.get("outcome_decision") or "Resultado do tratamento",
+                    "message": "A data do resultado está preenchida; indique o tipo de resultado no verso.",
+                }
+            )
 
     already_closed = bool(state == "closed" and identity_status == "existing_hanna")
 
