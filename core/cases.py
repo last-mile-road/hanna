@@ -147,7 +147,7 @@ def allocate_number(conn: Connection, case_id: uuid.UUID) -> dict[str, Any]:
     result = conn.execute(
         update(cases)
         .where(cases.c.id == case_id, cases.c.hanna_number.is_(None))
-        .values(hanna_number=number)
+        .values(hanna_number=number, hanna_number_at=func.now())
     )
     if result.rowcount == 0:  # another transaction won the race
         return find_case(conn, case_id=case_id)  # type: ignore[return-value]

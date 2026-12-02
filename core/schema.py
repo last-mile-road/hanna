@@ -259,6 +259,8 @@ cases = Table(
     Column("country_id", ForeignKey("countries.id"), nullable=False),
     # Nine digits, generated at first capture. Nullable only for imported legacy rows.
     Column("hanna_number", String(16)),
+    # When the number was issued: the end of the user-visible capture-to-number time.
+    Column("hanna_number_at", DateTime(timezone=True)),
     # The government NIL, when the card carries one. Not unique: it is blank until
     # notification, and two patients cannot be keyed on a blank.
     Column("government_id", String(64)),
