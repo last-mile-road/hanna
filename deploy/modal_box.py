@@ -27,10 +27,10 @@ Layout (48 GB, fp16):
     :8002  mineru-api --tier standard      util ~0.13  tables, tick columns
     :8080  proxy: auth, /warm, /ready, /healthz, /llm/*, /parse/*
 
-    Only 8080 is exposed. scaledown_window 900 s: warm for fifteen minutes after
-    the last request, then back to zero. The test forms are minutes apart; five
-    minutes was too short and paid a cold start on every second card. timeout 2 h
-    is a cost backstop on a forgotten container, not a request limit.
+    Only 8080 is exposed. scaledown_window 600 s: warm for ten minutes after the
+    last request, then back to zero. Five minutes was shorter than the gap between
+    the test forms and paid a cold start on every second card. timeout 2 h is a
+    cost backstop on a forgotten container, not a request limit.
 
 Two failures on the first boot (2026-11-01), both visible only because the logs are
 kept now:
@@ -125,7 +125,7 @@ PORTS = {"llm": 8000, "paddle": 8001, "mineru": 8002, "mineru_vlm": 8003}
 # 9B's 21/23), while it is the weakest reader on the nerve grid (48/72 against
 # MinerU's 84/84). Set HANNA_BOX_PADDLE=1 on a 96 GB card to bring it back.
 PADDLE_ENABLED = os.environ.get("HANNA_BOX_PADDLE", "0") == "1"
-SCALEDOWN_S = int(os.environ.get("HANNA_BOX_SCALEDOWN", "900"))
+SCALEDOWN_S = int(os.environ.get("HANNA_BOX_SCALEDOWN", "600"))
 ACTIVE = tuple(name for name in PORTS if name != "paddle" or PADDLE_ENABLED)
 LOGS = {name: deque(maxlen=200) for name in PORTS}
 PROCS: dict[str, subprocess.Popen] = {}
