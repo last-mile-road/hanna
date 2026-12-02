@@ -34,7 +34,14 @@ function updateConsent() {
   $("consent-next").disabled = !$("consent").checked || !workflowsReady;
 }
 
-$("consent").addEventListener("change", updateConsent);
+if (sessionStorage.getItem("hanna.consent") === "1") {
+  $("consent").checked = true;
+}
+$("consent").addEventListener("change", (event) => {
+  if (event.target.checked) sessionStorage.setItem("hanna.consent", "1");
+  else sessionStorage.removeItem("hanna.consent");
+  updateConsent();
+});
 $("consent-next").addEventListener("click", () => {
   if (!workflowsReady) return;
   if (workflows.length > 1) {
