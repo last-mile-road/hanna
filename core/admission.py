@@ -25,13 +25,16 @@ from . import align, settings
 # 4000+ on the template itself; the wrong side gives 9-11. The inlier ratio is
 # deliberately not used: printed card texture produces many ratio-test matches
 # outside the homography, and the ratio rejected good photos on 2026-11-09.
-# The edge tolerance is 10% so a card that touches the frame is admitted; the
-# extraction review catches a genuinely clipped block.
+#
+# The back card's D/E value cells touch the card edge. Do not admit a card
+# whose projected corner is outside the photograph; the old 10% outside
+# tolerance cut handwriting off the edge and still passed. A card exactly at
+# the frame is allowed (the template itself is such a case).
 MIN_INLIERS = 40
 MIN_MARGIN = 20
 MIN_AREA_RATIO = 0.03
 MAX_AREA_RATIO = 8.0
-EDGE_MARGIN = 0.10
+EDGE_TOLERANCE_PX = 1.0
 
 
 @dataclass
@@ -164,13 +167,12 @@ def _geometry(alignment: align.Alignment, spec: PageSpec) -> tuple[float, bool, 
     area_ratio = float(cv2.contourArea(mapped.astype(np.float32)) / float(width * height))
     convex = bool(cv2.isContourConvex(mapped.astype(np.float32)))
     source_height, source_width = alignment.source_shape
-    margin_x = source_width * EDGE_MARGIN
-    margin_y = source_height * EDGE_MARGIN
+    tolerance = EDGE_TOLERANCE_PX
     inside = bool(
-        np.all(mapped[:, 0] >= -margin_x)
-        and np.all(mapped[:, 0] <= source_width + margin_x)
-        and np.all(mapped[:, 1] >= -margin_y)
-        and np.all(mapped[:, 1] <= source_height + margin_y)
+        np.all(mapped[:, 0] >= -tolerance)
+        and np.all(mapped[:, 0] <= source_width + tolerance)
+        and np.all(mapped[:, 1] >= -tolerance)
+        and np.all(mapped[:, 1] <= source_height + tolerance)
     )
     return area_ratio, convex, inside
 

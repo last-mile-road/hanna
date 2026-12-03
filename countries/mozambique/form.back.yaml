@@ -48,9 +48,9 @@ blocks:
 - id: visit1_nerve
   block_type: annotated_table
   bbox:
-  - 3
+  - 0
   - 159
-  - 617
+  - 620
   - 517
   hint: Tabela de palpação dos nervos periféricos. Colunas D (direita) e E (esquerda); linhas Grosso (nervo
     engrossado) e Dor (nervo doloroso). Leia a célula na intersecção; uma célula vazia é null.
@@ -94,9 +94,9 @@ blocks:
 - id: visit1_sensory
   block_type: visual_annotation
   bbox:
-  - 3
+  - 0
   - 517
-  - 617
+  - 620
   - 1614
   hint: 'Rules for this diagram:
 
@@ -149,9 +149,9 @@ blocks:
 - id: visit1_def_exam
   block_type: annotated_table
   bbox:
-  - 3
+  - 0
   - 1614
-  - 617
+  - 620
   - 2302
   hint: 'Três secções: Exame dos olhos (Pestanejo +/-; Lagoftalmia em mm), Testagem dos músculos voluntários
     (Abdução dos dedos mínimos; Dorsi-flexão dos pés) e Graus de deformidade (0, 1 ou 2). Colunas D/E;
@@ -202,9 +202,9 @@ blocks:
 - id: visit2_nerve
   block_type: annotated_table
   bbox:
-  - 617
+  - 614
   - 159
-  - 1229
+  - 1232
   - 517
   hint: Tabela de palpação dos nervos periféricos. Colunas D (direita) e E (esquerda); linhas Grosso (nervo
     engrossado) e Dor (nervo doloroso). Leia a célula na intersecção; uma célula vazia é null.
@@ -248,9 +248,9 @@ blocks:
 - id: visit2_sensory
   block_type: visual_annotation
   bbox:
-  - 617
+  - 614
   - 517
-  - 1229
+  - 1232
   - 1614
   hint: 'Rules for this diagram:
 
@@ -303,9 +303,9 @@ blocks:
 - id: visit2_def_exam
   block_type: annotated_table
   bbox:
-  - 617
+  - 614
   - 1614
-  - 1229
+  - 1232
   - 2302
   hint: 'Três secções: Exame dos olhos (Pestanejo +/-; Lagoftalmia em mm), Testagem dos músculos voluntários
     (Abdução dos dedos mínimos; Dorsi-flexão dos pés) e Graus de deformidade (0, 1 ou 2). Colunas D/E;
@@ -356,9 +356,9 @@ blocks:
 - id: visit3_nerve
   block_type: annotated_table
   bbox:
-  - 1229
+  - 1226
   - 159
-  - 1845
+  - 1848
   - 517
   hint: Tabela de palpação dos nervos periféricos. Colunas D (direita) e E (esquerda); linhas Grosso (nervo
     engrossado) e Dor (nervo doloroso). Leia a célula na intersecção; uma célula vazia é null.
@@ -402,9 +402,9 @@ blocks:
 - id: visit3_sensory
   block_type: visual_annotation
   bbox:
-  - 1229
+  - 1226
   - 517
-  - 1845
+  - 1848
   - 1614
   hint: 'Rules for this diagram:
 
@@ -457,9 +457,9 @@ blocks:
 - id: visit3_def_exam
   block_type: annotated_table
   bbox:
-  - 1229
+  - 1226
   - 1614
-  - 1845
+  - 1848
   - 2302
   hint: 'Três secções: Exame dos olhos (Pestanejo +/-; Lagoftalmia em mm), Testagem dos músculos voluntários
     (Abdução dos dedos mínimos; Dorsi-flexão dos pés) e Graus de deformidade (0, 1 ou 2). Colunas D/E;
@@ -510,9 +510,9 @@ blocks:
 - id: visit4_nerve
   block_type: annotated_table
   bbox:
-  - 1845
+  - 1842
   - 159
-  - 2457
+  - 2460
   - 517
   hint: Tabela de palpação dos nervos periféricos. Colunas D (direita) e E (esquerda); linhas Grosso (nervo
     engrossado) e Dor (nervo doloroso). Leia a célula na intersecção; uma célula vazia é null.
@@ -556,9 +556,9 @@ blocks:
 - id: visit4_sensory
   block_type: visual_annotation
   bbox:
-  - 1845
+  - 1842
   - 517
-  - 2457
+  - 2460
   - 1614
   hint: 'Rules for this diagram:
 
@@ -611,9 +611,9 @@ blocks:
 - id: visit4_def_exam
   block_type: annotated_table
   bbox:
-  - 1845
+  - 1842
   - 1614
-  - 2457
+  - 2460
   - 2302
   hint: 'Três secções: Exame dos olhos (Pestanejo +/-; Lagoftalmia em mm), Testagem dos músculos voluntários
     (Abdução dos dedos mínimos; Dorsi-flexão dos pés) e Graus de deformidade (0, 1 ou 2). Colunas D/E;

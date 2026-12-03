@@ -16,6 +16,8 @@ const show = (id) => {
 
 let stream = null;
 let track = null;
+let imageCapture = null;
+let shotBusy = false;
 let countryCode = new URLSearchParams(location.search).get("country");
 let workflows = [];
 let selectedWorkflow = null;
@@ -124,6 +126,7 @@ async function startCamera() {
     return;
   }
   track = stream.getVideoTracks()[0];
+  imageCapture = typeof ImageCapture === "function" ? new ImageCapture(track) : null;
   const video = $("video");
   video.srcObject = stream;
   if (video.videoWidth) setStageAspect(video.videoWidth, video.videoHeight);
@@ -154,9 +157,10 @@ $("btn-start").addEventListener("click", startCamera);
 
 function stopCamera() {
   if (stream) {
-    stream.getTracks().forEach((track) => track.stop());
+    stream.getTracks().forEach((item) => item.stop());
     stream = null;
     track = null;
+    imageCapture = null;
   }
   $("video").srcObject = null;
   $("video").classList.add("hidden");
@@ -177,25 +181,40 @@ $("btn-torch").addEventListener("click", async () => {
   }
 });
 
-$("video").addEventListener("click", async (event) => {
-  if (!track || !track.getCapabilities) return;
+$("stage").addEventListener("click", async (event) => {
+  if (!track || !track.getCapabilities || $("video").classList.contains("hidden")) return;
   const caps = track.getCapabilities();
   const modes = caps.focusMode || [];
+  const video = $("video");
+  const videoRect = video.getBoundingClientRect();
+  const x = Math.min(1, Math.max(0, (event.clientX - videoRect.left) / videoRect.width));
+  const y = Math.min(1, Math.max(0, (event.clientY - videoRect.top) / videoRect.height));
   const dot = $("focus-dot");
-  const rect = $("stage").getBoundingClientRect();
-  dot.style.left = `${event.clientX - rect.left}px`;
-  dot.style.top = `${event.clientY - rect.top}px`;
+  const stageRect = $("stage").getBoundingClientRect();
+  dot.style.left = `${event.clientX - stageRect.left}px`;
+  dot.style.top = `${event.clientY - stageRect.top}px`;
   dot.classList.remove("hidden");
   setTimeout(() => dot.classList.add("hidden"), 700);
-  if (modes.includes("single-shot") || modes.includes("manual")) {
+  const advanced = [];
+  if (caps.pointsOfInterest) advanced.push({ pointsOfInterest: [{ x, y }] });
+  if (modes.includes("single-shot")) advanced.push({ focusMode: "single-shot" });
+  if (!advanced.length) {
+    $("side-hint").textContent = "O telefone ajusta o foco automaticamente.";
+    return;
+  }
+  try {
+    await track.applyConstraints({ advanced });
+    $("side-hint").textContent = "Foco ajustado no ponto tocado.";
+    setTimeout(() => {
+      track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
+    }, 1500);
+  } catch {
     try {
       await track.applyConstraints({ advanced: [{ focusMode: "single-shot" }] });
-      $("side-hint").textContent = "Foco ajustado no ponto tocado.";
+      $("side-hint").textContent = "Foco ajustado. O telefone continua a ajustar o resto.";
     } catch {
       $("side-hint").textContent = "O telefone ajusta o foco automaticamente.";
     }
-  } else {
-    $("side-hint").textContent = "O telefone ajusta o foco automaticamente.";
   }
 });
 
@@ -227,27 +246,48 @@ function describeCamera(caps) {
 
 /* ---------- taking a shot ---------- */
 
-$("btn-shot").addEventListener("click", () => {
-  const video = $("video");
-  if (!video.videoWidth) return;
-  const scale = Math.min(1, CAPTURE_LONG_EDGE / Math.max(video.videoWidth, video.videoHeight));
+function canvasFrom(source, width, height) {
+  const scale = Math.min(1, CAPTURE_LONG_EDGE / Math.max(width, height));
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(video.videoWidth * scale);
-  canvas.height = Math.round(video.videoHeight * scale);
-  canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-  acceptCanvas(canvas, currentSide);
-});
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  canvas.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+async function takeShot() {
+  const video = $("video");
+  if (shotBusy || !video.videoWidth) return;
+  shotBusy = true;
+  $("btn-shot").disabled = true;
+  try {
+    let canvas = null;
+    // A still capture uses the camera's photo pipeline, not the lower-resolution
+    // preview frame; fall back to the frame where ImageCapture is unavailable.
+    if (imageCapture) {
+      try {
+        const blob = await imageCapture.takePhoto();
+        const bitmap = await createImageBitmap(blob);
+        canvas = canvasFrom(bitmap, bitmap.width, bitmap.height);
+      } catch { /* browser or camera refused a still */ }
+    }
+    if (!canvas) {
+      canvas = canvasFrom(video, video.videoWidth, video.videoHeight);
+    }
+    acceptCanvas(canvas, currentSide);
+  } finally {
+    shotBusy = false;
+    $("btn-shot").disabled = false;
+  }
+}
+
+$("btn-shot").addEventListener("click", takeShot);
 
 $("file").addEventListener("change", async (event) => {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, CAPTURE_LONG_EDGE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  acceptCanvas(canvas, currentSide);
+  acceptCanvas(canvasFrom(bitmap, bitmap.width, bitmap.height), currentSide);
 });
 
 function acceptCanvas(canvas, side) {
@@ -327,8 +367,8 @@ function setSideLabel() {
   const label = pageLabel(currentSide);
   $("side-label").textContent = label;
   $("side-hint").textContent = currentSide === "back"
-    ? "Vire o cartão. Coloque o verso no guia, com luz uniforme. A fotografia inteira é enviada."
-    : "Coloque o cartão no guia, com luz uniforme. A fotografia inteira é enviada.";
+    ? "Vire o cartão. Coloque o verso no guia, com luz uniforme. Toque no cartão para focar; a fotografia inteira é enviada."
+    : "Coloque o cartão no guia, com luz uniforme. Toque no cartão para focar; a fotografia inteira é enviada.";
 }
 
 function resetStage() {

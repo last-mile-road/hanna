@@ -49,7 +49,10 @@ def _template_features(template_path: Path) -> dict:
     if template is None:
         raise FileNotFoundError(f"template not found: {template_path}")
     enhanced = preprocess_image(template)
-    sift = cv2.SIFT_create(nfeatures=5000)
+    # The back card is four repeated visit columns with few unique features.
+    # A 5k cap left most of its printed table on the table; 20k keeps the
+    # homography stable without the cost of an unlimited detector.
+    sift = cv2.SIFT_create(nfeatures=20000)
     kp, desc = sift.detectAndCompute(enhanced, None)
     _cache[key] = {
         "color": template,

@@ -56,7 +56,9 @@ def test_front_photo_does_not_admit_as_the_back():
     assert match.reasons
 
 
-def test_a_slightly_cropped_card_is_still_admitted(tmp_path):
+def test_a_cropped_card_is_rejected_as_cut(tmp_path):
+    # The back card's D/E cells touch the edge; a 3% crop loses handwriting.
+    # The gate must ask for a new photograph instead of admitting it.
     image = cv2.imread(_front())
     assert image is not None
     height, width = image.shape[:2]
@@ -69,7 +71,8 @@ def test_a_slightly_cropped_card_is_still_admitted(tmp_path):
 
     match = admission.match_image(path, _specs(), shot_no=1)
     assert match.spec is not None and match.spec.id == "front"
-    assert match.admitted
+    assert not match.admitted
+    assert any("cortada" in reason for reason in match.reasons)
 
 
 def test_a_rotated_front_is_admitted_and_the_rotation_is_reported(tmp_path):

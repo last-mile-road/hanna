@@ -34,6 +34,17 @@ block_bbox:
 # Block-level instructions. The hand/feet diagram needs the legend and the D/E
 # convention stated explicitly; without them the model counts ticks and swaps sides.
 block_hints:
+  "visit*_def_exam": |
+    This is one visit column, read as three stacked mini-tables:
+    1. Exame dos olhos: D = patient's right, E = left. Pestanejo is + or -;
+       Lagoftalmia is a number in mm.
+    2. Testagem dos músculos voluntários: N = Normal, F = Fraco, A = Ausente.
+       A handwritten letter N, F or A is the value. A tick or a V-shaped mark is
+       not a value; do not return "V".
+    3. Graus de deformidade: Olhos, Mãos and Pés each carry 0, 1 or 2 for D and E.
+    Read only the printed row and the handwritten value on the same line. Do not
+    merge the D and E cells, and do not use the Grau máximo or Grau total rows
+    for the six disability fields.
   skin_patch: |
     The diagram marks where patches are and where sensation is lost. Count the patches for
     `nr_skinpatches` and mark the affected body areas for `body_area_percentage`.

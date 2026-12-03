@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fnmatch
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -128,9 +129,10 @@ def load_form_pack(
             if block.id in block_bbox:
                 block.bbox = block_bbox[block.id]
         block_hints = overlay.get("block_hints", {})
-        for block in blocks:
-            if block.id in block_hints:
-                block.hint = block_hints[block.id]
+        for pattern, hint in block_hints.items():
+            for block in blocks:
+                if fnmatch.fnmatch(block.id, str(pattern)):
+                    block.hint = hint
 
     pack = FormPack(form=data["form"], blocks=blocks, pairs=pairs, concepts=concepts, path=path)
     errors = validate(pack)
