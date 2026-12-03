@@ -277,6 +277,11 @@ def main() -> None:
                 continue
             card_id = store.upsert_card(conn, country_id, image_path)
             rows, unmapped, ambiguous = ground_truth_rows(sheet_path, pack)
+            if not rows and (unmapped or ambiguous):
+                # The sheets are for the front form; loading the back pack must
+                # not replace their ground truth with an empty set.
+                print(f"  {form_name}: skipped, the pack does not map this sheet")
+                continue
             store.replace_ground_truth(conn, card_id, rows, version=args.version)
             total_rows += len(rows)
             note = []
