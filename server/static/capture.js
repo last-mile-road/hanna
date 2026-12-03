@@ -367,8 +367,8 @@ function setSideLabel() {
   const label = pageLabel(currentSide);
   $("side-label").textContent = label;
   $("side-hint").textContent = currentSide === "back"
-    ? "Vire o cartão. Coloque o verso no guia, com luz uniforme. Toque no cartão para focar; a fotografia inteira é enviada."
-    : "Coloque o cartão no guia, com luz uniforme. Toque no cartão para focar; a fotografia inteira é enviada.";
+    ? "Vire o cartão. Coloque o verso no guia, com luz uniforme. Se estiver desfocado, toque no cartão para focar; a fotografia inteira é enviada."
+    : "Coloque o cartão no guia, com luz uniforme. Se estiver desfocado, toque no cartão para focar; a fotografia inteira é enviada.";
 }
 
 function resetStage() {

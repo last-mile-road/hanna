@@ -248,6 +248,7 @@ def main() -> None:
     ap.add_argument("--country", default="mozambique")
     ap.add_argument("--form-file", default="form.draft.yaml")
     ap.add_argument("--version", type=int, default=1)
+    ap.add_argument("--status", default="published", help="draft or published")
     ap.add_argument("--images-dir", type=Path, default=settings.IMAGES_DIR)
     args = ap.parse_args()
 
@@ -261,7 +262,9 @@ def main() -> None:
     with connect() as conn:
         country_id = store.upsert_country(conn, args.country, args.country.title())
         store.upsert_concepts(conn, pack.concepts)
-        form_id = store.upsert_form(conn, country_id, pack, version=args.version)
+        form_id = store.upsert_form(
+            conn, country_id, pack, version=args.version, status=args.status
+        )
         for profile in PROFILES:
             store.upsert_profile(conn, profile)
 
