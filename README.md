@@ -16,7 +16,7 @@ https://github.com/user-attachments/assets/fb388927-3f10-4658-a4fa-07ba7d6e6289
 
 ## Partner film: eight stepping stones
 
-<video src="https://github.com/last-mile-road/hanna/raw/main/docs/assets/hanna-eight-stepping-stones.mp4" controls poster="https://raw.githubusercontent.com/last-mile-road/hanna/main/docs/assets/hanna-eight-stepping-stones-poster.jpg" width="100%"></video>
+[![Eight stepping stones: the HANNA partner film](docs/assets/hanna-eight-stepping-stones-poster.jpg)](https://github.com/last-mile-road/hanna/raw/main/docs/assets/hanna-eight-stepping-stones.mp4)
 
 [Watch or download the film (MP4, 5.4 MB)](https://github.com/last-mile-road/hanna/raw/main/docs/assets/hanna-eight-stepping-stones.mp4)
 
