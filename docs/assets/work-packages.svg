@@ -1,0 +1,160 @@
+<svg viewBox="0 0 1280 760" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="wp-title wp-desc">
+      <title id="wp-title">Eight work packages for last-mile leprosy care</title>
+      <desc id="wp-desc">A route of eight stones in three bands. Band A, prove it on your card: one, read the card; two, map the case. Band B, make it safe and practical: three, privacy and law; four, identity and access; five, connectivity; six, hosting. Band C, make it improve care: seven, feedback loop; eight, fit and future. Read left to right, top to bottom. Extraction is the entry point.</desc>
+      <defs>
+        <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="#0e6b64"/>
+        </marker>
+        <marker id="arrow-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="#5c5a52"/>
+        </marker>
+        <style>
+          .eyebrow { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 9.5px; letter-spacing: .16em; fill: #6f6c62; }
+          .band-letter { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; letter-spacing: .18em; fill: #0e6b64; }
+          .band-letter.muted { fill: #5c5a52; }
+          .band-title { font-family: Georgia, "Times New Roman", serif; font-size: 20px; fill: #23231f; }
+          .band-sub { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 10.5px; fill: #5c5a52; }
+          .stone-title { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 18px; font-weight: 600; fill: #23231f; }
+          .stone-title.small { font-size: 15.5px; }
+          .stone-sub { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 9px; letter-spacing: .06em; fill: #6f6c62; }
+          .q { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 13px; fill: #5c5a52; }
+          .q.small { font-size: 11.5px; }
+          .tag { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 8px; letter-spacing: .12em; fill: #0e6b64; }
+          .tag.muted { fill: #6f6c62; }
+          .num { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; font-weight: 600; }
+          .arrow-label { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 8.5px; letter-spacing: .10em; fill: #0e6b64; }
+          .note { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 9.5px; letter-spacing: .03em; fill: #5c5a52; }
+          .footnote { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 9.5px; letter-spacing: .04em; fill: #6f6c62; }
+        </style>
+      </defs>
+
+      <rect width="1280" height="760" fill="#faf7f2"/>
+
+      <!-- Endpoints -->
+      <text x="32" y="34" class="eyebrow">TODAY</text>
+      <text x="32" y="53" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" fill="#23231f">Paper card. Totals up. No feedback down.</text>
+      <text x="1248" y="34" text-anchor="end" class="eyebrow">THE GOAL</text>
+      <text x="1248" y="53" text-anchor="end" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" fill="#23231f">A verified record. Care at the last mile.</text>
+
+      <!-- Band A -->
+      <rect x="24" y="76" width="1232" height="180" rx="10" fill="rgba(14,107,100,0.055)" stroke="rgba(35,35,31,0.12)" stroke-width="1"/>
+      <text x="48" y="108" class="band-letter">A</text>
+      <text x="48" y="134" class="band-title">Prove it on your card</text>
+      <text x="48" y="154" class="band-sub">The first question a department asks.</text>
+      <text x="48" y="170" class="band-sub">Start here.</text>
+
+      <!-- Stone 1: extraction -->
+      <rect x="290" y="96" width="390" height="140" rx="8" fill="#fffdf9" stroke="#0e6b64" stroke-width="1.6"/>
+      <text x="310" y="116" class="tag">ENTRY POINT</text>
+      <circle cx="316" cy="140" r="14" fill="#0e6b64"/>
+      <text x="316" y="145" text-anchor="middle" class="num" fill="#faf7f2">1</text>
+      <text x="340" y="137" class="stone-title">Read the card</text>
+      <text x="340" y="155" class="stone-sub">EXTRACTION</text>
+      <text x="310" y="184" class="q">Can it read your card, and can your</text>
+      <text x="310" y="201" class="q">clinician trust what it reads?</text>
+      <text x="310" y="222" class="tag muted">5–10 FILLED CARDS · ONE CLINICIAN · ONE CALL</text>
+
+      <!-- arrow 1 → 2 -->
+      <line x1="684" y1="166" x2="712" y2="166" stroke="#0e6b64" stroke-width="1.5" marker-end="url(#arrow)"/>
+      <text x="698" y="157" text-anchor="middle" class="arrow-label">THEN</text>
+
+      <!-- Stone 2: location -->
+      <rect x="720" y="96" width="340" height="140" rx="8" fill="#fffdf9" stroke="rgba(35,35,31,0.22)" stroke-width="1.2"/>
+      <circle cx="746" cy="140" r="14" fill="#f3ede4" stroke="rgba(35,35,31,0.22)" stroke-width="1"/>
+      <text x="746" y="145" text-anchor="middle" class="num" fill="#23231f">2</text>
+      <text x="770" y="137" class="stone-title">Map the case</text>
+      <text x="770" y="155" class="stone-sub">MAPPING AND HIERARCHY</text>
+      <text x="740" y="184" class="q">Where is the home — and at what</text>
+      <text x="740" y="201" class="q">level can we honestly map it?</text>
+      <text x="740" y="222" class="tag muted">YOUR PLACE NAMES · CODES · MAP</text>
+
+      <!-- chevron A → B -->
+      <path d="M1190 258 l10 8 l10 -8" fill="none" stroke="#5c5a52" stroke-width="1.3"/>
+
+      <!-- Band B -->
+      <rect x="24" y="272" width="1232" height="214" rx="10" fill="rgba(35,35,31,0.025)" stroke="rgba(35,35,31,0.12)" stroke-width="1"/>
+      <text x="48" y="304" class="band-letter muted">B</text>
+      <text x="48" y="330" class="band-title">Make it safe and practical</text>
+      <text x="48" y="350" class="band-sub">Four decisions that turn a test</text>
+      <text x="48" y="366" class="band-sub">into something a country can run.</text>
+
+      <!-- Stone 3: privacy -->
+      <rect x="290" y="296" width="210" height="162" rx="8" fill="#fffdf9" stroke="rgba(35,35,31,0.22)" stroke-width="1.2"/>
+      <circle cx="314" cy="322" r="13" fill="#f3ede4" stroke="rgba(35,35,31,0.22)" stroke-width="1"/>
+      <text x="314" y="327" text-anchor="middle" class="num" fill="#23231f">3</text>
+      <text x="336" y="328" class="stone-title small">Privacy &amp; law</text>
+      <text x="336" y="344" class="stone-sub">COMPLIANCE</text>
+      <text x="310" y="376" class="q small">What must be true</text>
+      <text x="310" y="392" class="q small">before a photo leaves</text>
+      <text x="310" y="408" class="q small">the clinic?</text>
+      <text x="310" y="440" class="tag muted">START IN WEEK ONE</text>
+
+      <!-- Stone 4: identity -->
+      <rect x="520" y="296" width="210" height="162" rx="8" fill="#fffdf9" stroke="rgba(35,35,31,0.22)" stroke-width="1.2"/>
+      <circle cx="544" cy="322" r="13" fill="#f3ede4" stroke="rgba(35,35,31,0.22)" stroke-width="1"/>
+      <text x="544" y="327" text-anchor="middle" class="num" fill="#23231f">4</text>
+      <text x="566" y="328" class="stone-title small">Identity &amp; access</text>
+      <text x="566" y="344" class="stone-sub">WHO IS AT THE KEYBOARD</text>
+      <text x="540" y="376" class="q small">Who is at the keyboard —</text>
+      <text x="540" y="392" class="q small">and who is not?</text>
+      <text x="540" y="440" class="tag muted">ONE ID · ONE ROLE</text>
+
+      <!-- Stone 5: connectivity -->
+      <rect x="750" y="296" width="210" height="162" rx="8" fill="#fffdf9" stroke="rgba(35,35,31,0.22)" stroke-width="1.2"/>
+      <circle cx="774" cy="322" r="13" fill="#f3ede4" stroke="rgba(35,35,31,0.22)" stroke-width="1"/>
+      <text x="774" y="327" text-anchor="middle" class="num" fill="#23231f">5</text>
+      <text x="796" y="328" class="stone-title small">Connectivity</text>
+      <text x="796" y="344" class="stone-sub">THE SIGNAL AND THE FALLBACK</text>
+      <text x="770" y="376" class="q small">What happens when</text>
+      <text x="770" y="392" class="q small">the signal drops?</text>
+      <text x="770" y="440" class="tag muted">MEASURE, DON'T ASSUME</text>
+
+      <!-- Stone 6: hosting -->
+      <rect x="980" y="296" width="210" height="162" rx="8" fill="#fffdf9" stroke="rgba(35,35,31,0.22)" stroke-width="1.2"/>
+      <circle cx="1004" cy="322" r="13" fill="#f3ede4" stroke="rgba(35,35,31,0.22)" stroke-width="1"/>
+      <text x="1004" y="327" text-anchor="middle" class="num" fill="#23231f">6</text>
+      <text x="1026" y="328" class="stone-title small">Hosting</text>
+      <text x="1026" y="344" class="stone-sub">SYSTEM OF RECORD</text>
+      <text x="1000" y="376" class="q small">Where does the record</text>
+      <text x="1000" y="392" class="q small">live, and who runs it?</text>
+      <text x="1000" y="440" class="tag muted">DHIS2 OR LOCAL</text>
+
+      <text x="290" y="476" class="note">Privacy, identity and connectivity can run in parallel. Hosting needs those three answered first.</text>
+
+      <!-- chevron B → C -->
+      <path d="M1190 490 l10 8 l10 -8" fill="none" stroke="#5c5a52" stroke-width="1.3"/>
+
+      <!-- Band C -->
+      <rect x="24" y="506" width="1232" height="190" rx="10" fill="rgba(14,107,100,0.055)" stroke="rgba(35,35,31,0.12)" stroke-width="1"/>
+      <text x="48" y="538" class="band-letter">C</text>
+      <text x="48" y="564" class="band-title">Make it improve care</text>
+      <text x="48" y="584" class="band-sub">Better care at the last mile:</text>
+      <text x="48" y="600" class="band-sub">earlier detection, treatment</text>
+      <text x="48" y="616" class="band-sub">completed, less disability.</text>
+
+      <!-- Stone 7: feedback -->
+      <rect x="290" y="526" width="390" height="148" rx="8" fill="#fffdf9" stroke="rgba(35,35,31,0.22)" stroke-width="1.2"/>
+      <circle cx="316" cy="556" r="14" fill="#f3ede4" stroke="rgba(35,35,31,0.22)" stroke-width="1"/>
+      <text x="316" y="561" text-anchor="middle" class="num" fill="#23231f">7</text>
+      <text x="340" y="553" class="stone-title">Feedback loop</text>
+      <text x="340" y="571" class="stone-sub">LAST-MILE CARE</text>
+      <text x="310" y="602" class="q">What comes back to the clinic —</text>
+      <text x="310" y="619" class="q">and does it improve care?</text>
+      <text x="310" y="652" class="tag muted">FOLLOW-UP · ALERTS · REFERRAL</text>
+
+      <!-- arrow 7 → 8 -->
+      <line x1="684" y1="600" x2="712" y2="600" stroke="#0e6b64" stroke-width="1.5" marker-end="url(#arrow)"/>
+      <text x="698" y="591" text-anchor="middle" class="arrow-label">THEN</text>
+
+      <!-- Stone 8: fit -->
+      <rect x="720" y="526" width="340" height="148" rx="8" fill="#fffdf9" stroke="rgba(35,35,31,0.22)" stroke-width="1.2"/>
+      <circle cx="746" cy="556" r="14" fill="#f3ede4" stroke="rgba(35,35,31,0.22)" stroke-width="1"/>
+      <text x="746" y="561" text-anchor="middle" class="num" fill="#23231f">8</text>
+      <text x="770" y="553" class="stone-title">Fit and future</text>
+      <text x="770" y="571" class="stone-sub">CONTEXT AND HORIZON</text>
+      <text x="740" y="602" class="q">Is it worth it here — and what</text>
+      <text x="740" y="619" class="q">could make it irrelevant?</text>
+      <text x="740" y="652" class="tag muted">WHO ELSE · WHAT CHANGES · EXIT</text>
+
+      <text x="640" y="726" text-anchor="middle" class="footnote">START WITH 1 AND 2. PRIVACY (3) STARTS IN WEEK ONE. THE REST FOLLOW THE EVIDENCE.</text>
+    </svg>

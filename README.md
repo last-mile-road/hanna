@@ -2,8 +2,9 @@
 
 HANNA (Hansen's Notification Agent) reads a photograph of a handwritten leprosy
 clinic card and turns it into a structured, validated case record: the fields
-extracted, checked against the WHO standard, the home placed on a map, and a
-clinician confirming each value before the record is finalised.
+extracted, checked against the WHO standard, the home mapped at the level the
+data supports, and a clinician confirming each value before the record is
+finalised.
 
 It is a test bench, not a national system. A country joins with its own card, in
 its own language, and measures HANNA on its own test cards before anyone commits
@@ -13,7 +14,17 @@ to a deployment.
 
 https://github.com/user-attachments/assets/fb388927-3f10-4658-a4fa-07ba7d6e6289
 
+## Partner film: eight stepping stones
 
+[![Eight stepping stones: the HANNA partner film](docs/assets/hanna-eight-stepping-stones-poster.jpg)](docs/assets/hanna-eight-stepping-stones.mp4)
+
+A 2:47 film for national programmes and partners. It sets out the wider
+initiative, the eight work packages, and the path from the tools we build now to
+a pilot, if the evidence justifies one. The film is voice-led; no patient data
+appears.
+
+The eight work packages are described in
+[`docs/work-packages.md`](docs/work-packages.md).
 
 ## What it does
 
@@ -23,7 +34,7 @@ https://github.com/user-attachments/assets/fb388927-3f10-4658-a4fa-07ba7d6e6289
   cross-checks against the WHO standard, with the country's own rules.
 - **Shows its work** — every value is reviewed beside the crop it came from, so
   a clinician can confirm or correct it in seconds.
-- **Places the home** — district, locality and village written on the card,
+- **Maps the case** — district, locality and village written on the card,
   resolved against a gazetteer and confirmed on a map at the level the data
   supports.
 - **Produces the record** — a case with its visits, a feedback report for the
@@ -36,6 +47,17 @@ https://github.com/user-attachments/assets/fb388927-3f10-4658-a4fa-07ba7d6e6289
 - Not a deployment. Nothing goes live in a programme during a test.
 - Not a place for identifiable patient data. Test cards are dummy cards, or real
   cards anonymised with permission.
+
+## The path, in eight work packages
+
+A country can start with one package and stop at any point. The first two —
+reading the card and mapping the case — can run remotely on five to ten cards.
+The next four make it lawful and practical: privacy and law, identity and
+access, connectivity, and hosting. The last two make it useful: a feedback loop
+to the clinic, and a fit-and-future review.
+
+[Read the eight work packages](docs/work-packages.md) — what each answers, what
+your team provides, what you get, and where it stands today.
 
 ## What a country gets
 
@@ -55,7 +77,7 @@ https://github.com/user-attachments/assets/fb388927-3f10-4658-a4fa-07ba7d6e6289
    there is no accuracy to measure.
 3. The location hierarchy: which administrative levels are used, their official
    names and codes, and whether a boundary set and facility list exist.
-4. A focal point and one clinician who can confirm values.
+4. A contact person and a clinician who can confirm values.
 5. A DHIS2 contact, to build the case-based data dictionary against WHO DHIS2.
 
 ## How it works
@@ -82,8 +104,8 @@ card, per-block accuracy runs from about 80% to 98% depending on block and model
 route; a front page takes about 10 seconds and a back page about 30. 206 tests
 pass.
 
-Not built yet: authentication and invitations, the hosted test server, the DHIS2
-export adapter, and the form-definition assistant. The details and the dated
+Not built yet: offline capture, the DHIS2 export adapter, a follow-up worklist,
+and the form-definition assistant. The details and the dated
 measurements are in [`docs/evidence.md`](docs/evidence.md).
 
 ## Getting involved
