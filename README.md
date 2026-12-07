@@ -6,9 +6,9 @@ extracted, checked against the WHO standard, the home mapped at the level the
 data supports, and a clinician confirming each value before the record is
 finalised.
 
-It is a test bench, not a national system. A country joins with its own card, in
-its own language, and measures HANNA on its own test cards before anyone commits
-to a deployment.
+It is a test bench today, not yet a national system. A country joins with its
+own card, in its own language, and measures HANNA on its own test cards before
+anyone commits to a deployment.
 
 ## Short video overview
 
@@ -101,8 +101,8 @@ not forked.
 A working test build: phone capture of both sides, extraction, WHO validation,
 value-by-value review, the case decision and the map. Measured on the Mozambique
 card, per-block accuracy runs from about 80% to 98% depending on block and model
-route; a front page takes about 10 seconds and a back page about 30. 206 tests
-pass.
+route; a front page takes about 10 seconds and a back page about 30. The build
+is covered by an automated test suite.
 
 Not built yet: offline capture, the DHIS2 export adapter, a follow-up worklist,
 and the form-definition assistant. The details and the dated
