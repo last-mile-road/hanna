@@ -16,7 +16,9 @@ https://github.com/user-attachments/assets/fb388927-3f10-4658-a4fa-07ba7d6e6289
 
 ## Partner film: eight stepping stones
 
-[![Eight stepping stones: the HANNA partner film](docs/assets/hanna-eight-stepping-stones-poster.jpg)](docs/assets/hanna-eight-stepping-stones.mp4)
+<video src="https://github.com/last-mile-road/hanna/raw/main/docs/assets/hanna-eight-stepping-stones.mp4" controls poster="https://raw.githubusercontent.com/last-mile-road/hanna/main/docs/assets/hanna-eight-stepping-stones-poster.jpg" width="100%"></video>
+
+[Watch or download the film (MP4, 5.4 MB)](https://github.com/last-mile-road/hanna/raw/main/docs/assets/hanna-eight-stepping-stones.mp4)
 
 A 2:47 film for national programmes and partners. It sets out the wider
 initiative, the eight work packages, and the path from the tools we build now to
