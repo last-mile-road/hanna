@@ -4,10 +4,6 @@ on:
   schedule:
     - cron: "17 6 * * 1"
   workflow_dispatch:
-  push:
-    paths:
-      - ".github/workflows/traffic-snapshot.yml"
-      - "tools/github_traffic_snapshot.py"
 
 permissions:
   contents: write
@@ -28,9 +24,17 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Check TRAFFIC_TOKEN
+        env:
+          TRAFFIC_TOKEN: ${{ secrets.TRAFFIC_TOKEN }}
+        run: |
+          if [ -z "$TRAFFIC_TOKEN" ]; then
+            echo "::error::Add a repository secret named TRAFFIC_TOKEN. See docs/traffic-metrics.md."
+            exit 1
+          fi
+
       - name: Fetch traffic
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TRAFFIC_TOKEN: ${{ secrets.TRAFFIC_TOKEN }}
         run: python3 tools/github_traffic_snapshot.py
 
