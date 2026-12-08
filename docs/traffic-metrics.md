@@ -33,11 +33,15 @@ repository secret named `TRAFFIC_TOKEN`.
    `https://github.com/settings/personal-access-tokens/new`
    - Resource owner: `last-mile-road`
    - Repository access: only `last-mile-road/hanna`
-   - Permissions: `Contents: Read and write`
+   - Permissions: **`Administration: Read-only`**
    - Expiry: one year, or the longest your policy allows
 
-   If the fine-grained token still returns 403, use a classic token with `repo`
-   scope instead.
+   The traffic endpoints are under **Administration: Read-only**, not
+   **Contents**. A token with only `Contents: Read and write` returns
+   `403 Resource not accessible by personal access token`.
+
+   If the token UI does not offer Administration, or the token still returns
+   403, use a classic token with `repo` scope instead.
 
 2. Add it as a repository secret:
    `https://github.com/last-mile-road/hanna/settings/secrets/actions`
