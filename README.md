@@ -120,6 +120,7 @@ Write to **ariedk@lastmileroad.org**.
 
 - [`docs/DEVELOPING.md`](docs/DEVELOPING.md) — running it, the web layer, the API.
 - [`docs/evidence.md`](docs/evidence.md) — what has been measured, and its limits.
+- [`docs/traffic-metrics.md`](docs/traffic-metrics.md) — weekly GitHub traffic snapshots.
 - [`countries/_template/README.md`](countries/_template/README.md) — adding a country.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — data rule, DCO sign-off, pack checklist.
 
