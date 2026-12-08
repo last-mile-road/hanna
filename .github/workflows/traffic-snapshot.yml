@@ -1,0 +1,65 @@
+name: GitHub traffic snapshot
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/traffic-snapshot.yml"
+      - "tools/github_traffic_snapshot.py"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: traffic-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch traffic
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TRAFFIC_TOKEN: ${{ secrets.TRAFFIC_TOKEN }}
+        run: python3 tools/github_traffic_snapshot.py
+
+      - name: Publish to metrics branch
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/hanna-traffic
+          cp -R metrics/github-traffic /tmp/hanna-traffic
+          rm -rf metrics
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads origin metrics >/dev/null 2>&1; then
+            git fetch origin metrics
+            git checkout -B metrics origin/metrics
+          else
+            git checkout --orphan metrics
+            git rm -rf . || true
+          fi
+
+          mkdir -p metrics/github-traffic
+          cp -R /tmp/hanna-traffic/. metrics/github-traffic/
+          git add metrics/github-traffic
+
+          if git diff --cached --quiet; then
+            echo "No traffic changes"
+            exit 0
+          fi
+
+          git commit -m "metrics: GitHub traffic snapshot"
+          git push origin metrics
